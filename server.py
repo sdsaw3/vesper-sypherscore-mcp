@@ -194,12 +194,30 @@ def tool_get_funding_opportunities(args: Dict[str, Any]) -> Dict[str, Any]:
 
     data = _http_get_json("/api/funding", timeout=15.0)
     dex_set = {str(x).lower() for x in (data.get("dex_exchanges") or [])}
-    spreads = data.get("spreads") or []
+    raw_spreads = data.get("spreads") or {}
+
+    normalized: List[Dict[str, Any]] = []
+    if isinstance(raw_spreads, dict):
+        for sym, row in raw_spreads.items():
+            if not isinstance(row, dict):
+                continue
+            normalized.append({
+                "symbol": str(sym).upper(),
+                "long_exchange": str(row.get("min_exchange") or "").lower(),
+                "long_exchange_display": row.get("min_exchange_display") or row.get("min_exchange"),
+                "long_rate_pct": row.get("min_rate"),
+                "short_exchange": str(row.get("max_exchange") or "").lower(),
+                "short_exchange_display": row.get("max_exchange_display") or row.get("max_exchange"),
+                "short_rate_pct": row.get("max_rate"),
+                "spread_pct": row.get("spread"),
+            })
+    elif isinstance(raw_spreads, list):
+        for row in raw_spreads:
+            if isinstance(row, dict):
+                normalized.append(row)
 
     filtered = []
-    for row in spreads:
-        if not isinstance(row, dict):
-            continue
+    for row in normalized:
         sym = str(row.get("symbol") or row.get("coin") or "").upper()
         if symbol_filter and symbol_filter not in sym:
             continue
@@ -211,7 +229,7 @@ def tool_get_funding_opportunities(args: Dict[str, Any]) -> Dict[str, Any]:
         filtered.append(row)
 
     def _score(r: Dict[str, Any]) -> float:
-        for k in ("apr", "spread_apr", "annualized_spread", "spread", "rate_diff"):
+        for k in ("spread_pct", "apr", "spread_apr", "annualized_spread", "spread", "rate_diff"):
             v = r.get(k)
             if isinstance(v, (int, float)):
                 return float(v)
