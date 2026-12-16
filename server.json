@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sdsaw3/vesper-sypherscore-mcp",
+  "description": "Zero-dependency read-only MCP server for live 29-exchange perpetual funding spreads, QFEX $170M execution CPM benchmarks, and non-custodial Perp DEX bot mode discovery on Vesper by SypherScore.",
+  "repository": {
+    "url": "https://github.com/sdsaw3/vesper-sypherscore-mcp",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "websiteUrl": "https://sypherscore.com/mcp"
+}

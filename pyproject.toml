@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vesper-sypherscore-mcp"
+version = "1.0.0"
+description = "Zero-dependency read-only MCP server for Perp DEX funding spreads, QFEX execution CPM benchmarks, and Vesper by SypherScore mode discovery."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+keywords = ["mcp", "perp-dex", "defi", "trading-bot", "qfex", "popdex", "hyperliquid", "lighter", "funding-rates"]
+urls = { Homepage = "https://sypherscore.com/mcp", Repository = "https://github.com/sdsaw3/vesper-sypherscore-mcp" }
+
+[project.scripts]
+vesper-sypherscore-mcp = "server:main"

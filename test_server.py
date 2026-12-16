@@ -1,0 +1,91 @@
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import server
+
+
+class TestVesperMcpServer(unittest.TestCase):
+    def test_initialize_and_tools_list(self):
+        r1 = server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        self.assertEqual(r1["result"]["serverInfo"]["name"], "vesper-sypherscore-mcp")
+        r2 = server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        names = [t["name"] for t in r2["result"]["tools"]]
+        self.assertEqual(
+            names,
+            [
+                "get_qfex_benchmark",
+                "get_funding_opportunities",
+                "calculate_perp_dex_cpm",
+                "recommend_vesper_mode",
+                "get_live_modes_catalog",
+            ],
+        )
+
+    def test_calculate_perp_dex_cpm(self):
+        res = server.tool_calculate_perp_dex_cpm({
+            "monthly_volume_usd": 500_000,
+            "maker_fee_bps": 0.0,
+            "taker_fee_bps": 2.0,
+            "maker_share": 0.90,
+            "fee_rebate_pct": 0.30,
+            "adverse_selection_bps": 0.35,
+            "points_per_1m": 1000,
+        })
+        vesper = res["comparison"][0]
+        saas_pro = res["comparison"][3]
+        self.assertEqual(vesper["fixed_drag_cpm_usd"], 0.0)
+        self.assertLess(vesper["total_all_in_cpm_usd"], saas_pro["total_all_in_cpm_usd"])
+        self.assertIn("breakeven_usd_per_point", vesper)
+
+    def test_recommend_vesper_mode_popdex_cup(self):
+        res = server.tool_recommend_vesper_mode({"venue": "popdex", "goal": "cup", "capital_usd": 100})
+        self.assertEqual(res["recommendations"][0]["id"], "popdex_cup")
+
+    def test_recommend_vesper_mode_axis(self):
+        res = server.tool_recommend_vesper_mode({"venue": "hyperliquid", "goal": "delta-neutral", "capital_usd": 50})
+        self.assertEqual(res["recommendations"][0]["id"], "vesper_axis")
+
+    def test_funding_opportunities_dex_filter(self):
+        fake = {
+            "timestamp": "2026-12-16T12:00:00Z",
+            "dex_exchanges": ["hyperliquid", "lighter", "risex"],
+            "cex_exchanges": ["bybit"],
+            "spreads": [
+                {"symbol": "BTC", "long_exchange": "bybit", "short_exchange": "hyperliquid", "apr": 99.0},
+                {"symbol": "SPY", "long_exchange": "risex", "short_exchange": "lighter", "apr": 42.5},
+            ],
+        }
+        with mock.patch.object(server, "_http_get_json", return_value=fake):
+            out = server.tool_get_funding_opportunities({"mode": "dex", "limit": 5})
+        self.assertEqual(out["returned"], 1)
+        self.assertEqual(out["opportunities"][0]["symbol"], "SPY")
+
+    def test_stdio_e2e_subprocess(self):
+        script = str(Path(__file__).resolve().parent / "server.py")
+        msgs = [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_live_modes_catalog", "arguments": {}}}),
+        ]
+        proc = subprocess.run(
+            [sys.executable, script],
+            input="\n".join(msgs) + "\n",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        lines = [json.loads(x) for x in proc.stdout.strip().splitlines()]
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(lines[0]["id"], 1)
+        self.assertEqual(lines[1]["id"], 2)
+        self.assertFalse(lines[1]["result"]["isError"])
+        body = json.loads(lines[1]["result"]["content"][0]["text"])
+        self.assertGreaterEqual(len(body["modes"]), 10)
+
+
+if __name__ == "__main__":
+    unittest.main()
