@@ -15,7 +15,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 SERVER_NAME = "vesper-sypherscore-mcp"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 PROTOCOL_VERSION = "2024-11-05"
 BASE_URL = "https://sypherscore.com"
 USER_AGENT = f"{SERVER_NAME}/{SERVER_VERSION} (+https://sypherscore.com/mcp)"
@@ -39,7 +39,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "type": "cross_venue_delta_neutral",
         "min_start_usd": 50,
         "subscription_usd_mo": 0,
-        "summary": "Non-custodial cross-venue delta-neutral spread trading across 6 stock/index perps 24/7. Starts from $50 ($25 USDC + $25 USDG), 0% performance fee, 0% withdrawal fee, 0% Lighter Standard taker, 0.2 bp HL builder fee, targeting ~$0/M net cost while keeping 100% exchange points.",
+        "summary": "Non-custodial cross-venue delta-neutral spread trading across 18 stock, index, and metal pairs 24/7 (Pass #35 Profit Floor >= 4.70 bp). Starts from $50 ($25 USDC + $25 USDG), 0% performance fee, 0% withdrawal fee, 0% Lighter Standard taker, 0.2 bp HL builder fee, targeting ~$0/M net cost while keeping 100% exchange points.",
         "guide_url": "https://sypherscore.com/vesper/guide/axis",
         "cabinet_url": "https://sypherscore.com/vesper-axis",
     },
@@ -50,7 +50,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "type": "single_venue_maker_smart_taker",
         "min_start_usd": 50,
         "subscription_usd_mo": 0,
-        "summary": "Officially whitelisted on QFEX (domain=sypherscore.com). Over $530M traded ($128.6M+ 7d peak). US500 10-day benchmark: $39.61/M price-execution CPM (~$37-$41/M rolling). Stack 30% referral rebate (qfex.com/@Vesper) + weekly Vesper Reward Pool.",
+        "summary": "Officially whitelisted on QFEX (domain=sypherscore.com). Over $530M traded ($133.4M 7d rolling as of Dec 18, 2026). US500 7d rolling CPM: $36/M ($39.61/M 10d benchmark); US100: $62/M 7d. Stack 30% referral rebate (qfex.com/@Vesper) + weekly Vesper Reward Pool.",
         "guide_url": "https://sypherscore.com/vesper/guide/qfex",
         "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=qfex",
     },
@@ -78,12 +78,12 @@ MODES_CATALOG: List[Dict[str, Any]] = [
     },
     {
         "id": "txflow_mm",
-        "name": "TxFlow Maker v3 (Multi-Market Maker)",
+        "name": "TxFlow Maker v3.1 (Multi-Market Maker)",
         "venues": ["txflow"],
         "type": "single_venue_maker",
         "min_start_usd": 100,
         "subscription_usd_mo": 0,
-        "summary": "Two-sided maker quoting on up to 3 TxFlow markets simultaneously (SPY, QQQ, crypto) from one account with per-market leverage and separate funding accounting.",
+        "summary": "Two-sided maker quoting on up to 3 TxFlow markets simultaneously (XAU, XAG, SPY, QQQ) with Maker v3.1 micro-dust exit bypass, per-market leverage, and separate funding accounting.",
         "guide_url": "https://sypherscore.com/vesper/guide/txflow-mm",
         "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
     },
@@ -132,13 +132,35 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=entropy",
     },
     {
-        "id": "bulk_phoenix_ondo",
-        "name": "BULK / Phoenix (Solana) & Ondo LUMEN",
-        "venues": ["bulk", "phoenix", "ondo"],
+        "id": "ondo_lumen",
+        "name": "Ondo Perps (LUMEN Multi-Market & Volume+Liquidity)",
+        "venues": ["ondo"],
         "type": "single_venue_maker",
         "min_start_usd": 100,
         "subscription_usd_mo": 0,
-        "summary": "Solana perpetuals market making (BULK AURA points, Phoenix Phantom delegated key) and Ondo Perps LUMEN stock/commodity volume + resting liquidity modes.",
+        "summary": "Runs up to 3 markets per session from 20 Ondo reward markets (XAU, US500, US100, COIN, META, TSLA) with dedicated Volume + Liquidity pool support and $0/mo subscription.",
+        "guide_url": "https://sypherscore.com/ondo-perps-trading-bot",
+        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=ondo",
+    },
+    {
+        "id": "arcus_cypher",
+        "name": "Arcus Cypher (Single-Venue Maker)",
+        "venues": ["arcus"],
+        "type": "single_venue_maker",
+        "min_start_usd": 100,
+        "subscription_usd_mo": 0,
+        "summary": "Single-venue automated market making on Arcus with live session CPM tracking, automatic inventory reduction, and public orderbook monitoring at sypherscore.com/arcus.",
+        "guide_url": "https://sypherscore.com/arcus-market-making-bot",
+        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=arcus",
+    },
+    {
+        "id": "bulk_phoenix",
+        "name": "BULK / Phoenix (Solana Maker)",
+        "venues": ["bulk", "phoenix", "solana"],
+        "type": "single_venue_maker",
+        "min_start_usd": 100,
+        "subscription_usd_mo": 0,
+        "summary": "Solana perpetuals market making (BULK AURA points, Phoenix Phantom delegated key) with $0/mo subscription.",
         "guide_url": "https://sypherscore.com/vesper-venues",
         "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
     },
@@ -432,6 +454,12 @@ RESOURCES_SPEC = [
         "description": "Per-venue fees, $0/mo subscription details, referral rebates, and verified CPM figures.",
         "mimeType": "text/markdown",
     },
+    {
+        "uri": "vesper://live-metrics.json",
+        "name": "Vesper Unified Multi-Venue Public Metrics (JSON)",
+        "description": "Structured public metrics across all 9 Vesper venues (AXIS 18 pairs, QFEX, PopDEX Cup, Imperial Legatus, Ondo LUMEN, Arcus, TxFlow v3.1, RISEx, Entropy).",
+        "mimeType": "application/json",
+    },
 ]
 
 
@@ -482,11 +510,16 @@ def handle_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         uri = params.get("uri")
         if uri == "vesper://llms.txt":
             text = _http_get_text("/llms.txt")
+            mime = "text/markdown"
         elif uri == "vesper://pricing.md":
             text = _http_get_text("/pricing.md")
+            mime = "text/markdown"
+        elif uri == "vesper://live-metrics.json":
+            text = _http_get_text("/static/data/vesper-live-metrics.json")
+            mime = "application/json"
         else:
             return err(-32602, f"Unknown resource URI: {uri}")
-        return ok({"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]})
+        return ok({"contents": [{"uri": uri, "mimeType": mime, "text": text}]})
 
     if req_id is None:
         return None

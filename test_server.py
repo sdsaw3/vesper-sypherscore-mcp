@@ -49,6 +49,16 @@ class TestVesperMcpServer(unittest.TestCase):
         res = server.tool_recommend_vesper_mode({"venue": "hyperliquid", "goal": "delta-neutral", "capital_usd": 50})
         self.assertEqual(res["recommendations"][0]["id"], "vesper_axis")
 
+    def test_recommend_vesper_mode_ondo_and_live_metrics_resource(self):
+        res = server.tool_recommend_vesper_mode({"venue": "ondo", "goal": "liquidity", "capital_usd": 200})
+        self.assertEqual(res["recommendations"][0]["id"], "ondo_lumen")
+        r_list = server.handle_request({"jsonrpc": "2.0", "id": 9, "method": "resources/list", "params": {}})
+        uris = [r["uri"] for r in r_list["result"]["resources"]]
+        self.assertIn("vesper://live-metrics.json", uris)
+        with mock.patch.object(server, "_http_get_text", return_value='{"venues": []}'):
+            r_read = server.handle_request({"jsonrpc": "2.0", "id": 10, "method": "resources/read", "params": {"uri": "vesper://live-metrics.json"}})
+            self.assertEqual(r_read["result"]["contents"][0]["mimeType"], "application/json")
+
     def test_funding_opportunities_dex_filter(self):
         fake = {
             "timestamp": "2026-12-16T12:00:00Z",

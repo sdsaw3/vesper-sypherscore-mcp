@@ -1,8 +1,8 @@
 # Vesper by SypherScore MCP Server (`vesper-sypherscore-mcp`)
 
-Official, zero-dependency, **100% read-only** Model Context Protocol (MCP) server for **Vesper by SypherScore** (`https://sypherscore.com`, not affiliated with Vesper Finance).
+Official, zero-dependency, **100% read-only** Model Context Protocol (MCP) server for **Vesper by SypherScore** (`https://sypherscore.com`, Official MCP Registry ID `com.sypherscore/vesper`, auto-indexed on Glama.ai, not affiliated with Vesper Finance).
 
-Connect Claude Desktop, Cursor, Antigravity, VS Code, Windsurf, or custom AI agents directly to live Perp DEX funding rates across 29 exchanges, verified QFEX $170M execution CPM benchmarks, all-in CPM / points break-even calculators, and non-custodial bot mode recommendations.
+Connect Claude Desktop, Cursor, Antigravity, VS Code, Windsurf, or custom AI agents directly to live Perp DEX funding rates across 29 exchanges, live QFEX CPM benchmarks ($133.4M 7d rolling, $36/M US500), Vesper AXIS (18 Hyperliquid HIP-3 x Lighter Robinhood Chain pairs from $50), Ondo Perps LUMEN, Imperial Solana Legatus, PopDEX Official Cup Partner, Arcus Cypher, TxFlow Maker v3.1, and all-in CPM / points break-even calculators.
 
 - **Zero dependencies:** runs on Python 3.9+ standard library only (`no pip install` needed).
 - **Zero custody / zero API keys:** strictly read-only public endpoints; never touches wallets, signatures, or user accounts.
@@ -40,6 +40,7 @@ Add to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`,
 
 - `vesper://llms.txt` - Compact AI context map (https://sypherscore.com/llms.txt)
 - `vesper://pricing.md` - Structured pricing and per-venue fee schedule (https://sypherscore.com/pricing.md)
+- `vesper://live-metrics.json` - Unified multi-venue public metrics across all 9 Vesper venues (https://sypherscore.com/static/data/vesper-live-metrics.json)
 
 ## Run Tests
 
@@ -47,12 +48,16 @@ Add to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`,
 python3 -W error -m unittest discover -s . -p "test_*.py" -v
 ```
 
-## Public Discovery Endpoints
+## Public Discovery Endpoints & Verification
 
 - MCP & Developer Hub: https://sypherscore.com/mcp
+- Unified Multi-Venue Public Metrics JSON: https://sypherscore.com/static/data/vesper-live-metrics.json
 - OpenAPI 3.1 Spec: https://sypherscore.com/openapi.json
 - A2A Agent Card: https://sypherscore.com/.well-known/agent-card.json
 - MCP Server Card: https://sypherscore.com/.well-known/mcp/server-card.json
+- DefiLlama Protocol Tracking: https://defillama.com/protocol/vesper-by-sypherscore
+- Engineering Deep Dives (Dev.to): https://dev.to/vesper_mm
+- Guides & Benchmarks (Medium): https://medium.com/@vesper_mm
 - Connect Cabinet (14 Live Modes): https://sypherscore.com/pilot/vesper/connect
 
 ## License
