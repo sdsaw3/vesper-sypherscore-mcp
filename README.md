@@ -1,5 +1,8 @@
 # Vesper by SypherScore MCP Server (`vesper-sypherscore-mcp`)
 
+
+**DeFiLlama Interface Ranking (Dec 19, 2026):** Vesper by SypherScore ranks **#19 globally among 122 active perp trading interfaces** at **$23.50M 24h perp volume** (ahead of Coinbase Wallet Perps at $17.80M, Bitget Wallet Perps at $14.37M, Axiom Perps at $14.03M, ATOMA Perps at $13.53M, and Tread.fi Perps at $10.07M) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.17B+** cumulative volume across verified daily feeds.
+
 Official, zero-dependency, **100% read-only** Model Context Protocol (MCP) server for **Vesper by SypherScore** (`https://sypherscore.com`, Official MCP Registry ID `com.sypherscore/vesper`, auto-indexed on Glama.ai, not affiliated with Vesper Finance).
 
 Connect Claude Desktop, Cursor, Antigravity, VS Code, Windsurf, or custom AI agents directly to live Perp DEX funding rates across 29 exchanges, live QFEX CPM benchmarks ($133.4M 7d rolling, $36/M US500), Vesper AXIS (18 Hyperliquid HIP-3 x Lighter Robinhood Chain pairs from $50), Ondo Perps LUMEN, Imperial Solana Legatus, PopDEX Official Cup Partner, Arcus Cypher, TxFlow Maker v3.1, and all-in CPM / points break-even calculators.
