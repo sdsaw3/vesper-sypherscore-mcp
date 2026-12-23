@@ -1,7 +1,7 @@
 # Vesper by SypherScore MCP Server (`vesper-sypherscore-mcp`)
 
 
-**DeFiLlama Interface Ranking (Dec 19, 2026):** Vesper by SypherScore ranks **#19 globally among 122 active perp trading interfaces** at **$23.50M 24h perp volume** (ahead of Coinbase Wallet Perps at $17.80M, Bitget Wallet Perps at $14.37M, Axiom Perps at $14.03M, ATOMA Perps at $13.53M, and Tread.fi Perps at $10.07M) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.17B+** cumulative volume across verified daily feeds.
+**DeFiLlama Interface Ranking (Dec 23, 2026):** Vesper by SypherScore ranks **#19 globally among 122 active perp trading interfaces** at **$23.50M 24h perp volume** (ahead of Coinbase Wallet Perps at $17.80M, Bitget Wallet Perps at $14.37M, Axiom Perps at $14.03M, ATOMA Perps at $13.53M, and Tread.fi Perps at $10.07M) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.26B+** cumulative volume across verified daily feeds.
 
 Official, zero-dependency, **100% read-only** Model Context Protocol (MCP) server for **Vesper by SypherScore** (`https://sypherscore.com`, Official MCP Registry ID `com.sypherscore/vesper`, auto-indexed on Glama.ai, not affiliated with Vesper Finance).
 
@@ -66,3 +66,15 @@ python3 -W error -m unittest discover -s . -p "test_*.py" -v
 ## License
 
 MIT. Historical benchmarks do not guarantee future performance. Perpetual futures trading carries real risk of loss.
+
+## Remote Endpoint & Direct Links
+
+- Hosted Remote MCP (no API key, read-only): `https://sypherscore.com/mcp`
+- Comparison Benchmarks: [Vesper vs Atoma](https://sypherscore.com/atoma-alternative), [Vesper vs Tread.fi](https://sypherscore.com/treadfi-alternative), [Vesper vs Hummingbot](https://sypherscore.com/hummingbot-alternative)
+- Multilingual Hubs: [English](https://sypherscore.com/vesper), [中文 (Chinese)](https://sypherscore.com/zh/vesper), [한국어 (Korean)](https://sypherscore.com/ko/vesper)
+
+## Video Guides & Multilingual Docs
+
+- [Vesper vs Atoma vs Tread.fi vs Hummingbot (2026 Cost & Custody Comparison)](https://youtu.be/MwrpGs6nm70)
+- [PopDEX $124K Trading Cup & TxFlow Maker Bot Walkthrough](https://youtu.be/AI-1tBPo7S0)
+- [QFEX Trading Bot: Real Cost per $1M Volume ($0/Month Hosted)](https://youtu.be/HV-jIxSn_So)
