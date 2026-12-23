@@ -10,6 +10,15 @@ Connect Claude Desktop, Cursor, Antigravity, VS Code, Windsurf, or custom AI age
 - **Zero dependencies:** runs on Python 3.9+ standard library only (`no pip install` needed).
 - **Zero custody / zero API keys:** strictly read-only public endpoints; never touches wallets, signatures, or user accounts.
 
+## Live Remote Streamable HTTP Endpoint (No Python Required)
+
+Connect Claude, ChatGPT, Cursor, or any MCP 2025-03-26 client directly via Streamable HTTP:
+
+- **Endpoint URL:** `https://sypherscore.com/api/mcp`
+- **Protocol:** MCP Streamable HTTP (`2025-03-26`, JSON-RPC 2.0)
+- **Authentication:** None (100% public read-only analytics, `readOnlyHint: true`)
+- **Docs:** https://sypherscore.com/mcp
+
 ## Quick Setup (Claude Desktop / Cursor / Antigravity)
 
 ```bash
