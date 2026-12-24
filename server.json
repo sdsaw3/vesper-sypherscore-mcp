@@ -2,11 +2,11 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.sypherscore/vesper",
   "title": "Vesper by SypherScore",
-  "description": "Live Perp DEX funding spreads, QFEX & Vesper AXIS (HL x Lighter) CPM benchmarks, and bot modes.",
+  "description": "29-exchange historical funding APR backtests, 24/7 stock perps scanner, QFEX & Vesper AXIS CPM benchmarks.",
   "repository": {
     "url": "https://github.com/sdsaw3/vesper-sypherscore-mcp",
     "source": "github"
   },
-  "version": "1.0.1",
+  "version": "1.3.0",
   "websiteUrl": "https://sypherscore.com/mcp"
 }

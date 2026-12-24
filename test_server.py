@@ -19,6 +19,8 @@ class TestVesperMcpServer(unittest.TestCase):
             [
                 "get_qfex_benchmark",
                 "get_funding_opportunities",
+                "get_funding_history",
+                "get_stock_perps_scanner",
                 "calculate_perp_dex_cpm",
                 "recommend_vesper_mode",
                 "get_live_modes_catalog",
@@ -73,6 +75,16 @@ class TestVesperMcpServer(unittest.TestCase):
             out = server.tool_get_funding_opportunities({"mode": "dex", "limit": 5})
         self.assertEqual(out["returned"], 1)
         self.assertEqual(out["opportunities"][0]["symbol"], "SPY")
+
+    def test_remote_proxy_tools_history_and_stock_scanner(self):
+        with mock.patch.object(server, "_http_post_mcp_tool", return_value={"symbol": "BTC", "spread_stats": {"avg_apr_pct": 18.5}}) as m_post:
+            out = server.tool_get_funding_history({"symbol": "BTC", "days": 7})
+            self.assertEqual(out["symbol"], "BTC")
+            m_post.assert_called_once_with("get_funding_history", {"symbol": "BTC", "days": 7})
+        with mock.patch.object(server, "_http_post_mcp_tool", return_value={"category": "stock", "returned": 1, "markets": [{"symbol": "NVDA"}]}) as m_post:
+            out2 = server.tool_get_stock_perps_scanner({"category": "stock", "limit": 5})
+            self.assertEqual(out2["returned"], 1)
+            m_post.assert_called_once_with("get_stock_perps_scanner", {"category": "stock", "limit": 5})
 
     def test_stdio_e2e_subprocess(self):
         script = str(Path(__file__).resolve().parent / "server.py")

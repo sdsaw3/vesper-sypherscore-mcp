@@ -44,6 +44,8 @@ Add to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`,
 |---|---|
 | `get_qfex_benchmark` | Live 7-day rolling QFEX CPM & volume (`/static/qfex_public.json`) plus the verified 206,974-round ($170.19M) Dec 2026 dataset across US500, US100, GOLD, AAPL, TSLA, and SNDK. |
 | `get_funding_opportunities` | Live perpetual funding rates and top cross-exchange arbitrage spreads across 22 DEX and 7 CEX venues (`/api/funding`). |
+| `get_funding_history` | 1 to 30-day historical funding rate and cross-exchange delta-neutral APR backtests (average, median, min/max, % positive hours, daily series) across 29 exchanges. |
+| `get_stock_perps_scanner` | Live 24/7 tokenized stock, index, and metal perpetual scanner (US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) combining cross-venue funding spreads, Ondo bid/ask & volume, and audited QFEX 7d CPM. |
 | `calculate_perp_dex_cpm` | Computes all-in Cost per $1M Volume (CPM), monthly cost, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS plans. |
 | `recommend_vesper_mode` | Recommends the right non-custodial Vesper mode by venue (`popdex`, `qfex`, `hyperliquid`, `lighter`, `imperial`, `risex`, `txflow`, `arcus`, `entropy`, `bulk`, `phoenix`, `ondo`), capital, and goal. |
 | `get_live_modes_catalog` | Returns the full structured catalog of all live modes, $0/month pricing, referral rebates, and setup guides. |

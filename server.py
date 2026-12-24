@@ -15,7 +15,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 SERVER_NAME = "vesper-sypherscore-mcp"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.3.0"
 PROTOCOL_VERSION = "2024-11-05"
 BASE_URL = "https://sypherscore.com"
 USER_AGENT = f"{SERVER_NAME}/{SERVER_VERSION} (+https://sypherscore.com/mcp)"
@@ -176,6 +176,39 @@ def _http_get_text(path: str, timeout: float = 12.0) -> str:
 
 def _http_get_json(path: str, timeout: float = 12.0) -> Any:
     return json.loads(_http_get_text(path, timeout=timeout))
+
+
+def _http_post_mcp_tool(tool_name: str, args: Dict[str, Any], timeout: float = 15.0) -> Dict[str, Any]:
+    body = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool_name, "arguments": args},
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{BASE_URL}/api/mcp",
+        data=body,
+        headers={"User-Agent": USER_AGENT, "Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        rpc = json.loads(resp.read().decode("utf-8", errors="replace"))
+    if "error" in rpc:
+        raise ValueError(rpc["error"].get("message") or "Remote MCP error")
+    res = rpc.get("result") or {}
+    content = res.get("content") or []
+    payload = json.loads(content[0]["text"]) if content else {}
+    if res.get("isError"):
+        raise ValueError(payload.get("error") or "Tool returned error")
+    return payload
+
+
+def tool_get_funding_history(args: Dict[str, Any]) -> Dict[str, Any]:
+    return _http_post_mcp_tool("get_funding_history", args)
+
+
+def tool_get_stock_perps_scanner(args: Dict[str, Any]) -> Dict[str, Any]:
+    return _http_post_mcp_tool("get_stock_perps_scanner", args)
 
 
 def tool_get_qfex_benchmark(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -398,6 +431,33 @@ TOOLS_SPEC = [
         },
     },
     {
+        "name": "get_funding_history",
+        "description": "Analyze 1 to 30 days of historical perpetual funding rates and cross-exchange delta-neutral APR spreads (average, median, min/max, % positive hours, and daily series) from SypherScore's 29-exchange historical funding archive.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "symbol": {"type": "string", "description": "Asset ticker (e.g., BTC, ETH, SOL, NVDA, TSLA, XAU, US500, SPY)."},
+                "long_exchange": {"type": "string", "description": "Optional exchange for the long leg (e.g., lighter, hyperliquid, tradexyz, ondo, rise)."},
+                "short_exchange": {"type": "string", "description": "Optional exchange for the short leg (e.g., hyperliquid, tradexyz, lighter, ondo)."},
+                "days": {"type": "integer", "default": 7, "minimum": 1, "maximum": 30},
+                "include_daily_series": {"type": "boolean", "default": True},
+            },
+            "required": ["symbol"],
+        },
+    },
+    {
+        "name": "get_stock_perps_scanner",
+        "description": "Scan live 24/7 tokenized stock, index, and metal perpetual markets (US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) across Perp DEXs with cross-venue funding spreads, Ondo bid/ask spreads & volume, and audited QFEX 7d CPM.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "category": {"type": "string", "enum": ["all", "stock", "index", "commodity"], "default": "all"},
+                "symbol": {"type": "string", "description": "Optional ticker filter (e.g., NVDA, US500, XAU, TSLA, SNDK)."},
+                "limit": {"type": "integer", "default": 15, "minimum": 1, "maximum": 30},
+            },
+        },
+    },
+    {
         "name": "calculate_perp_dex_cpm",
         "description": "Calculate true all-in Cost per $1M Notional Volume (CPM), monthly spend, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS bots.",
         "inputSchema": {
@@ -436,6 +496,8 @@ TOOLS_SPEC = [
 TOOL_HANDLERS = {
     "get_qfex_benchmark": tool_get_qfex_benchmark,
     "get_funding_opportunities": tool_get_funding_opportunities,
+    "get_funding_history": tool_get_funding_history,
+    "get_stock_perps_scanner": tool_get_stock_perps_scanner,
     "calculate_perp_dex_cpm": tool_calculate_perp_dex_cpm,
     "recommend_vesper_mode": tool_recommend_vesper_mode,
     "get_live_modes_catalog": tool_get_live_modes_catalog,
