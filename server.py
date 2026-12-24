@@ -15,7 +15,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 SERVER_NAME = "vesper-sypherscore-mcp"
-SERVER_VERSION = "1.3.0"
+SERVER_VERSION = "1.4.0"
 PROTOCOL_VERSION = "2024-11-05"
 BASE_URL = "https://sypherscore.com"
 USER_AGENT = f"{SERVER_NAME}/{SERVER_VERSION} (+https://sypherscore.com/mcp)"
@@ -209,6 +209,14 @@ def tool_get_funding_history(args: Dict[str, Any]) -> Dict[str, Any]:
 
 def tool_get_stock_perps_scanner(args: Dict[str, Any]) -> Dict[str, Any]:
     return _http_post_mcp_tool("get_stock_perps_scanner", args)
+
+
+def tool_check_risex_wallet(args: Dict[str, Any]) -> Dict[str, Any]:
+    return _http_post_mcp_tool("check_risex_wallet", args)
+
+
+def tool_estimate_points_roi(args: Dict[str, Any]) -> Dict[str, Any]:
+    return _http_post_mcp_tool("estimate_points_roi", args)
 
 
 def tool_get_qfex_benchmark(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -458,6 +466,31 @@ TOOLS_SPEC = [
         },
     },
     {
+        "name": "check_risex_wallet",
+        "description": "Look up a trader's on-chain RISEx Passport by EVM address (0x...) from SypherScore's RISE chain index (5,000+ traders, $5.7B+ volume): score, tier, leaderboard rank, 30d/lifetime volume, PnL, fees, liquidations, and top markets.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "address": {"type": "string", "description": "EVM wallet address (0x followed by 40 hex chars)."},
+            },
+            "required": ["address"],
+        },
+    },
+    {
+        "name": "estimate_points_roi",
+        "description": "Estimate expected Perp DEX trading volume, points break-even, scenario ROI, and Vesper ($0/mo) vs paid SaaS subscription savings for a USD cost budget across QFEX, Vesper AXIS, PopDEX Cup, Imperial Solana, and Ondo Perps.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "venue": {"type": "string", "enum": ["qfex_us500", "qfex_sndk", "vesper_axis", "popdex_cup", "imperial_solana", "lumen_ondo"], "default": "qfex_us500"},
+                "budget_usd": {"type": "number", "default": 200, "minimum": 10, "maximum": 1000000},
+                "points_per_1m": {"type": "number", "minimum": 0.01},
+                "assumed_point_price_usd": {"type": "number", "default": 0.05, "minimum": 0},
+                "compare_saas_sub_usd_mo": {"type": "number", "default": 149, "minimum": 0, "maximum": 10000},
+            },
+        },
+    },
+    {
         "name": "calculate_perp_dex_cpm",
         "description": "Calculate true all-in Cost per $1M Notional Volume (CPM), monthly spend, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS bots.",
         "inputSchema": {
@@ -498,6 +531,8 @@ TOOL_HANDLERS = {
     "get_funding_opportunities": tool_get_funding_opportunities,
     "get_funding_history": tool_get_funding_history,
     "get_stock_perps_scanner": tool_get_stock_perps_scanner,
+    "check_risex_wallet": tool_check_risex_wallet,
+    "estimate_points_roi": tool_estimate_points_roi,
     "calculate_perp_dex_cpm": tool_calculate_perp_dex_cpm,
     "recommend_vesper_mode": tool_recommend_vesper_mode,
     "get_live_modes_catalog": tool_get_live_modes_catalog,

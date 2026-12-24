@@ -21,6 +21,8 @@ class TestVesperMcpServer(unittest.TestCase):
                 "get_funding_opportunities",
                 "get_funding_history",
                 "get_stock_perps_scanner",
+                "check_risex_wallet",
+                "estimate_points_roi",
                 "calculate_perp_dex_cpm",
                 "recommend_vesper_mode",
                 "get_live_modes_catalog",
@@ -85,6 +87,14 @@ class TestVesperMcpServer(unittest.TestCase):
             out2 = server.tool_get_stock_perps_scanner({"category": "stock", "limit": 5})
             self.assertEqual(out2["returned"], 1)
             m_post.assert_called_once_with("get_stock_perps_scanner", {"category": "stock", "limit": 5})
+        with mock.patch.object(server, "_http_post_mcp_tool", return_value={"indexed": True, "score": 907}) as m_post:
+            out3 = server.tool_check_risex_wallet({"address": "0x0077f2a592dd51ef5fcc3a3678c277248264cccd"})
+            self.assertEqual(out3["score"], 907)
+            m_post.assert_called_once_with("check_risex_wallet", {"address": "0x0077f2a592dd51ef5fcc3a3678c277248264cccd"})
+        with mock.patch.object(server, "_http_post_mcp_tool", return_value={"venue": "qfex_us500", "estimated_volume_usd": 10000000}) as m_post:
+            out4 = server.tool_estimate_points_roi({"venue": "qfex_us500", "budget_usd": 240})
+            self.assertEqual(out4["venue"], "qfex_us500")
+            m_post.assert_called_once_with("estimate_points_roi", {"venue": "qfex_us500", "budget_usd": 240})
 
     def test_stdio_e2e_subprocess(self):
         script = str(Path(__file__).resolve().parent / "server.py")

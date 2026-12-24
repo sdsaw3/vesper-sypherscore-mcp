@@ -1,7 +1,7 @@
 # Vesper by SypherScore MCP Server (`vesper-sypherscore-mcp`)
 
 
-**DeFiLlama Interface Ranking (Dec 23, 2026):** Vesper by SypherScore ranks **#19 globally among 122 active perp trading interfaces** at **$23.50M 24h perp volume** (ahead of Coinbase Wallet Perps at $17.80M, Bitget Wallet Perps at $14.37M, Axiom Perps at $14.03M, ATOMA Perps at $13.53M, and Tread.fi Perps at $10.07M) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.26B+** cumulative volume across verified daily feeds.
+**DeFiLlama Interface Ranking (Dec 24, 2026):** Vesper by SypherScore ranks **#16 globally among active perp trading interfaces** at **$33.51M 24h perp volume** ($154.97M 7d, $282.97M 30d; ahead of CoinDCX, Rabby, Telegram Wallet, Axiom, Coinbase Wallet, Bitget Wallet, and 3.7x Tread.fi) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.26B+** cumulative volume across verified daily feeds.
 
 Official, zero-dependency, **100% read-only** Model Context Protocol (MCP) server for **Vesper by SypherScore** (`https://sypherscore.com`, Official MCP Registry ID `com.sypherscore/vesper`, auto-indexed on Glama.ai, not affiliated with Vesper Finance).
 
@@ -46,6 +46,8 @@ Add to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`,
 | `get_funding_opportunities` | Live perpetual funding rates and top cross-exchange arbitrage spreads across 22 DEX and 7 CEX venues (`/api/funding`). |
 | `get_funding_history` | 1 to 30-day historical funding rate and cross-exchange delta-neutral APR backtests (average, median, min/max, % positive hours, daily series) across 29 exchanges. |
 | `get_stock_perps_scanner` | Live 24/7 tokenized stock, index, and metal perpetual scanner (US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) combining cross-venue funding spreads, Ondo bid/ask & volume, and audited QFEX 7d CPM. |
+| `check_risex_wallet` | On-chain RISEx Passport lookup by EVM wallet address (`0x...`) from SypherScore's RISE chain index (5,000+ traders, $5.7B+ volume): score, tier, leaderboard rank, 30d/lifetime volume, PnL, fees, and liquidations. |
+| `estimate_points_roi` | Budget-based Perp DEX volume, points break-even, scenario ROI, and Vesper ($0/mo) vs paid SaaS ($149/mo) savings across QFEX, Vesper AXIS, PopDEX Cup, Imperial Solana, and Ondo Perps. |
 | `calculate_perp_dex_cpm` | Computes all-in Cost per $1M Volume (CPM), monthly cost, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS plans. |
 | `recommend_vesper_mode` | Recommends the right non-custodial Vesper mode by venue (`popdex`, `qfex`, `hyperliquid`, `lighter`, `imperial`, `risex`, `txflow`, `arcus`, `entropy`, `bulk`, `phoenix`, `ondo`), capital, and goal. |
 | `get_live_modes_catalog` | Returns the full structured catalog of all live modes, $0/month pricing, referral rebates, and setup guides. |
