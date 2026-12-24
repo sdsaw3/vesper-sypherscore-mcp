@@ -1,4 +1,6 @@
 # Vesper by SypherScore MCP Server (`vesper-sypherscore-mcp`)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sdsaw3-vesper-sypherscore-mcp-64990086/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sdsaw3-vesper-sypherscore-mcp-64990086)
+
 
 
 **DeFiLlama Interface Ranking (Dec 23, 2026):** Vesper by SypherScore ranks **#19 globally among 122 active perp trading interfaces** at **$23.50M 24h perp volume** (ahead of Coinbase Wallet Perps at $17.80M, Bitget Wallet Perps at $14.37M, Axiom Perps at $14.03M, ATOMA Perps at $13.53M, and Tread.fi Perps at $10.07M) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.26B+** cumulative volume across verified daily feeds.
