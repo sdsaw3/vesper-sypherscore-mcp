@@ -2,11 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.sypherscore/vesper",
   "title": "Vesper by SypherScore",
-  "description": "29-exchange historical funding APR backtests, 24/7 stock perps scanner, QFEX & Vesper AXIS CPM benchmarks.",
+  "description": "QFEX Tier 5 Fast-Track, Imperial Solana, PopDEX, AXIS and 29-exchange funding",
   "repository": {
     "url": "https://github.com/sdsaw3/vesper-sypherscore-mcp",
     "source": "github"
   },
-  "version": "1.4.0",
-  "websiteUrl": "https://sypherscore.com/mcp"
+  "version": "1.6.0",
+  "websiteUrl": "https://sypherscore.com/mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://sypherscore.com/api/mcp"
+    }
+  ]
 }

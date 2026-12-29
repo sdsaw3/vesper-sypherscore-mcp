@@ -1,44 +1,108 @@
-# Vesper by SypherScore MCP Server (`vesper-sypherscore-mcp`)
+# Vesper by SypherScore MCP Server v1.6.0
 
+[English](README.md) | [中文](README.zh-CN.md) | [한국어](README.ko.md) | [日本語](README.ja.md)
 
-**DeFiLlama Interface Ranking (Dec 24, 2026):** Vesper by SypherScore ranks **#16 globally among active perp trading interfaces** at **$33.51M 24h perp volume** ($154.97M 7d, $282.97M 30d; ahead of CoinDCX, Rabby, Telegram Wallet, Axiom, Coinbase Wallet, Bitget Wallet, and 3.7x Tread.fi) on [DeFiLlama Interface Rankings](https://defillama.com/protocols/interface), with **$1.26B+** cumulative volume across verified daily feeds.
+Use 10 read-only tools for funding spreads across 29 exchanges, stock perps, QFEX execution costs and Vesper mode discovery. The server never places orders, signs transactions or requests account credentials. Vesper by SypherScore is unrelated to Vesper Finance.
 
-Official, zero-dependency, **100% read-only** Model Context Protocol (MCP) server for **Vesper by SypherScore** (`https://sypherscore.com`, Official MCP Registry ID `com.sypherscore/vesper`, auto-indexed on Glama.ai, not affiliated with Vesper Finance).
+The registry name is `com.sypherscore/vesper`. Both `POST /api/mcp` and `POST /mcp` accept JSON-RPC 2.0 over Streamable HTTP (MCP 2025-03-26). [GET /mcp](https://sypherscore.com/mcp) opens the documentation. Local stdio runs on Python 3.9+ with no third-party packages.
 
-Connect Claude Desktop, Cursor, Antigravity, VS Code, Windsurf, or custom AI agents directly to live Perp DEX funding rates across 29 exchanges, live QFEX CPM benchmarks ($133.4M 7d rolling, $36/M US500), Vesper AXIS (18 Hyperliquid HIP-3 x Lighter Robinhood Chain pairs from $50), Ondo Perps LUMEN, Imperial Solana Legatus, PopDEX Official Cup Partner, Arcus Cypher, TxFlow Maker v3.1, and all-in CPM / points break-even calculators.
+## QFEX Tier 5 Fast-Track
 
-- **Zero dependencies:** runs on Python 3.9+ standard library only (`no pip install` needed).
-- **Zero custody / zero API keys:** strictly read-only public endpoints; never touches wallets, signatures, or user accounts.
+Call `estimate_qfex_tier_climb` with an empty arguments object to compare the cost of reaching $2M of effective volume over 30 UTC dates. The [QFEX fee schedule](https://docs.qfex.com/qfex/fees) credits paid taker volume in full and paid maker volume at 20% before the product weight. Zero-fee fills earn no credit.
 
-## Live Remote Streamable HTTP Endpoint (No Python Required)
+| Route | Raw volume | Cost per $1M | Estimated cost |
+|---|---:|---:|---:|
+| SNDK-USD, 5x weight, 30% taker | $1.33M including $400K paid taker | $33 spread + $45 fees | $104 |
+| US500-USD, 2x weight, paid maker at 2 bps | $5M | $6 execution + $200 fees | $1,030 |
 
-Connect Claude, ChatGPT, Cursor, or any MCP 2025-03-26 client directly via Streamable HTTP:
+The difference is about $926 (90%) before funding and rewards. Check your account fees. The US500 comparison requires paid maker fills. The [30% referral discount](https://qfex.com/@Vesper) applies only to manual QFEX web UI trades. Automated API bot trades do not qualify.
 
-- **Endpoint URL:** `https://sypherscore.com/api/mcp`
-- **Protocol:** MCP Streamable HTTP (`2025-03-26`, JSON-RPC 2.0)
-- **Authentication:** None (100% public read-only analytics, `readOnlyHint: true`)
-- **Docs:** https://sypherscore.com/mcp
+All inputs are optional. `current_effective_volume_usd` defaults to 0. No extra volume is required once you reach Tier 4. `taker_share` accepts 0.05 to 1.0 and defaults to 0.30. A positive `deposit_usd` adds turnover estimates. One turn equals the deposit in raw volume. The time scenario assumes 100 turns per day and no expiring credit. Check the required daily pace against the rolling 30-day window.
 
-## Quick Setup (Claude Desktop / Cursor / Antigravity)
+[Calculator](https://sypherscore.com/qfex-tier-5-fast-track) | [한국어](https://sypherscore.com/ko/qfex-tier-5-fast-track) | [中文](https://sypherscore.com/zh/qfex-tier-5-fast-track) | [日本語](https://sypherscore.com/ja/qfex-tier-5-fast-track)
+
+## Vesper modes
+
+- Imperial V2 on Solana defaults to $25 margin at 20x. Legatus credits the lesser of traded volume and average open interest times 35.7 per UTC day. Weekly Season 1 issuance drops to 15,000 points on 2027-01-03. Points lock on 2027-05-15. The estimated airdrop date is 2027-06-15. [Season 1 calculator](https://sypherscore.com/imperial-season-1-airdrop-calculator) and [deposit simulator](https://sypherscore.com/perp-dex-deposit-simulator).
+- PopDEX offers up to $124K across six Trading Cup pools plus $300K+ weekly MegaPop. The Cup runs from December 14, 2026 to January 11, 2027.
+- Vesper AXIS covers 18 pairs on Hyperliquid HIP-3 and Lighter RH, starting at $50.
+
+## Client setup
+
+For Claude Desktop, Cursor, Windsurf, Cline and Antigravity, choose one example matching your client's transport and field names. For stdio, clone the repo and replace the sample path with the full path to your copy.
 
 ```bash
 git clone https://github.com/sdsaw3/vesper-sypherscore-mcp.git
 ```
 
-Add to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`, or Antigravity MCP config):
+Streamable HTTP with `url`
 
 ```json
 {
   "mcpServers": {
-    "vesper-sypherscore": {
-      "command": "python3",
-      "args": ["/absolute/path/to/vesper-sypherscore-mcp/server.py"]
+    "vesper": {
+      "url": "https://sypherscore.com/api/mcp"
     }
   }
 }
 ```
 
-## Available Tools
+Short endpoint with `url`
+
+```json
+{
+  "mcpServers": {
+    "vesper": {
+      "url": "https://sypherscore.com/mcp"
+    }
+  }
+}
+```
+
+Clients using `serverUrl`
+
+```json
+{
+  "mcpServers": {
+    "vesper": {
+      "serverUrl": "https://sypherscore.com/api/mcp"
+    }
+  }
+}
+```
+
+Local stdio on macOS or Linux
+
+```json
+{
+  "mcpServers": {
+    "vesper": {
+      "command": "python3",
+      "args": [
+        "/home/user/vesper-sypherscore-mcp/server.py"
+      ]
+    }
+  }
+}
+```
+
+Local stdio with the Windows Python launcher
+
+```json
+{
+  "mcpServers": {
+    "vesper": {
+      "command": "py",
+      "args": [
+        "-3",
+        "C:\\src\\vesper-sypherscore-mcp\\server.py"
+      ]
+    }
+  }
+}
+```
+
+## Available tools (10)
 
 | Tool | Description |
 |---|---|
@@ -51,17 +115,20 @@ Add to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`,
 | `calculate_perp_dex_cpm` | Computes all-in Cost per $1M Volume (CPM), monthly cost, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS plans. |
 | `recommend_vesper_mode` | Recommends the right non-custodial Vesper mode by venue (`popdex`, `qfex`, `hyperliquid`, `lighter`, `imperial`, `risex`, `txflow`, `arcus`, `entropy`, `bulk`, `phoenix`, `ondo`), capital, and goal. |
 | `get_live_modes_catalog` | Returns the full structured catalog of all live modes, $0/month pricing, referral rebates, and setup guides. |
+| `estimate_qfex_tier_climb` | Compare the raw volume and estimated cost to move from QFEX Tier 5 to Tier 4. |
+
+Existing stdio clients can still call `model_imperial_season_1` directly. It is omitted from the shared discovery list.
 
 ## Available Resources
 
 - `vesper://llms.txt` - Compact AI context map (https://sypherscore.com/llms.txt)
 - `vesper://pricing.md` - Structured pricing and per-venue fee schedule (https://sypherscore.com/pricing.md)
-- `vesper://live-metrics.json` - Unified multi-venue public metrics across all 9 Vesper venues (https://sypherscore.com/static/data/vesper-live-metrics.json)
+- `vesper://live-metrics.json` - Unified multi-venue public metrics across Vesper venues (https://sypherscore.com/static/data/vesper-live-metrics.json)
 
 ## Run Tests
 
 ```bash
-python3 -W error -m unittest discover -s . -p "test_*.py" -v
+python3 -B -W error -m unittest discover -s . -p "test_*.py" -v
 ```
 
 ## Public Discovery Endpoints & Verification
@@ -72,9 +139,9 @@ python3 -W error -m unittest discover -s . -p "test_*.py" -v
 - A2A Agent Card: https://sypherscore.com/.well-known/agent-card.json
 - MCP Server Card: https://sypherscore.com/.well-known/mcp/server-card.json
 - DefiLlama Protocol Tracking: https://defillama.com/protocol/vesper-by-sypherscore
-- Engineering Deep Dives (Dev.to): https://dev.to/vesper_mm
+- [Velog](https://velog.io/@vesper_mm) and [Note](https://note.com/vesper_mm)
 - Guides & Benchmarks (Medium): https://medium.com/@vesper_mm
-- Connect Cabinet (14 Live Modes): https://sypherscore.com/pilot/vesper/connect
+- Connect Cabinet (14 Live Modes): https://sypherscore.com/vesper/connect
 
 ## License
 

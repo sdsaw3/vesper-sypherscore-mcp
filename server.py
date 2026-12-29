@@ -9,16 +9,60 @@ calculators, and non-custodial mode recommendations from https://sypherscore.com
 Never handles private keys, wallet signatures, or user trading accounts.
 """
 import json
+import math
+import re
+import socket
 import sys
 import urllib.error
 import urllib.request
+from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Dict, List, Optional
 
 SERVER_NAME = "vesper-sypherscore-mcp"
-SERVER_VERSION = "1.4.0"
+SERVER_VERSION = "1.6.0"
 PROTOCOL_VERSION = "2024-11-05"
 BASE_URL = "https://sypherscore.com"
 USER_AGENT = f"{SERVER_NAME}/{SERVER_VERSION} (+https://sypherscore.com/mcp)"
+IMPERIAL_CALCULATOR = f"{BASE_URL}/imperial-season-1-airdrop-calculator"
+DEPOSIT_SIMULATOR = f"{BASE_URL}/perp-dex-deposit-simulator"
+POINTS_CALCULATOR = f"{BASE_URL}/perp-dex-points-value"
+SCANNER_PATH = "/api/public/stock-perps-scanner"
+
+SEASON_1 = {
+    "announced": "2026-12-25", "supply_pct": 16,
+    "points_cap": 1_000_000, "minted_points": 675_000, "remaining_points": 325_000,
+    "cut_date": "2027-01-03", "cut_pct": 25, "weekly_before": 20_000, "weekly_after": 15_000,
+    "season_end": "2027-05-15", "expected_airdrop": "2027-06-15",
+    "fee_bps": 1, "maelstrom_threshold_usd": 25_000,
+}
+# The HTTP catalog also exposes the announcement under these field names.
+IMPERIAL_METADATA = {
+    "calculator_url": IMPERIAL_CALCULATOR,
+    "season_1": {
+        **SEASON_1,
+        "points_total": SEASON_1["points_cap"], "s1_supply_pct": SEASON_1["supply_pct"],
+        "minted_at_announcement": SEASON_1["minted_points"],
+        "remaining_at_announcement": SEASON_1["remaining_points"],
+        "weekly_points_before": SEASON_1["weekly_before"], "weekly_points_after": SEASON_1["weekly_after"],
+        "cut_week": SEASON_1["cut_date"], "lock_and_roll_to_s2": SEASON_1["season_end"],
+        "approx_airdrop_date": SEASON_1["expected_airdrop"],
+        "value_model": "0.16 * FDV / 1000000 per point. No guaranteed value.",
+    },
+}
+LEGATUS_THRESHOLDS = (250_000, 500_000, 1_000_000, 2_000_000, 3_000_000, 5_000_000, 7_500_000, 10_000_000)
+IMPERIAL_INPUTS = {
+    "deposit_usd": {"type": "number", "default": 1000, "exclusiveMinimum": 0, "maximum": 1_000_000_000},
+    "leverage": {"type": "number", "default": 10, "minimum": 1, "maximum": 1000},
+    "daily_rounds": {"type": "integer", "default": 20, "minimum": 0, "maximum": 100_000,
+                     "description": "Completed round trips per day. Each has two sides."},
+    "oi_share": {"type": "number", "default": 0.25, "minimum": 0, "maximum": 1,
+                 "description": "Fraction of leveraged capital held as average open interest."},
+    "existing_points": {"type": "number", "default": 0, "minimum": 0, "maximum": SEASON_1["points_cap"]},
+    "weekly_points": {"type": "number", "default": 0, "minimum": 0, "maximum": SEASON_1["weekly_before"],
+                      "description": "Your estimated weekly points before the cut. No automatic volume conversion."},
+    "fdv_usd": {"type": "number", "default": 250_000_000, "exclusiveMinimum": 0, "maximum": 2_000_000_000},
+}
 
 MODES_CATALOG: List[Dict[str, Any]] = [
     {
@@ -26,9 +70,9 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "name": "PopDEX Trading Cup Auto-Pilot (Official Partner)",
         "venues": ["popdex"],
         "type": "taker_cup_autopilot",
-        "min_start_usd": 50,
+        "min_start_usd": 15,
         "subscription_usd_mo": 0,
-        "summary": "Official PopDEX Trading Partner (Dec 14, 2026 to Jan 11, 2027). 100% Taker volume counts toward $124K Cup + $100K+/wk MegaPop pools (personal API scripts excluded by PopDEX). Optional referral code SYPHER gives 20% off PopDEX fees.",
+        "summary": "Dec 14, 2026 to Jan 11, 2027. Up to $124K across 6 Cup pools plus $300K+ weekly MegaPop. Start from $15 USDT with no gas. Eligible taker volume counts for the Cup. One MegaPop ticket per $30K of eligible weekly volume. Personal API scripts are excluded. Code SYPHER gives 20% off PopDEX fees.",
         "guide_url": "https://sypherscore.com/vesper/guide/popdex-cup",
         "cabinet_url": "https://sypherscore.com/vesper-popdex",
     },
@@ -39,7 +83,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "type": "cross_venue_delta_neutral",
         "min_start_usd": 50,
         "subscription_usd_mo": 0,
-        "summary": "Non-custodial cross-venue delta-neutral spread trading across 18 stock, index, and metal pairs 24/7 (Pass #35 Profit Floor >= 4.70 bp). Starts from $50 ($25 USDC + $25 USDG), 0% performance fee, 0% withdrawal fee, 0% Lighter Standard taker, 0.2 bp HL builder fee, targeting ~$0/M net cost while keeping 100% exchange points.",
+        "summary": "Vesper AXIS trades 18 stock, index and metal pairs across Hyperliquid HIP-3 and Lighter RH. Start from $50 ($25 USDC + $25 USDG). No performance or withdrawal fees. Lighter Standard taker fee is 0%. The HL builder fee is 0.2 bp. Traders keep all venue points.",
         "guide_url": "https://sypherscore.com/vesper/guide/axis",
         "cabinet_url": "https://sypherscore.com/vesper-axis",
     },
@@ -50,20 +94,22 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "type": "single_venue_maker_smart_taker",
         "min_start_usd": 50,
         "subscription_usd_mo": 0,
-        "summary": "Officially whitelisted on QFEX (domain=sypherscore.com). Over $530M traded ($133.4M 7d rolling as of Dec 18, 2026). US500 7d rolling CPM: $36/M ($39.61/M 10d benchmark); US100: $62/M 7d. Stack 30% referral rebate (qfex.com/@Vesper) + weekly Vesper Reward Pool.",
+        "summary": "QFEX Tier 5 Fast-Track estimates $104 for SNDK-USD at 30% taker vs $1,030 for paid US500-USD maker fills to reach $2M effective in 30 days. Dec 28 execution estimates exclude funding and rewards. Vesper charges $0 per month and $0 per trade. The 30% discount covers manual web UI trades only.",
+        "calculator_url": "https://sypherscore.com/qfex-tier-5-fast-track",
         "guide_url": "https://sypherscore.com/vesper/guide/qfex",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=qfex",
+        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=qfex",
     },
     {
         "id": "imperial_solana",
-        "name": "Vesper Imperial (Solana Hedged Pairs & Legatus)",
+        "name": "Vesper Imperial V2 (Solana Hedged Pairs & Legatus)",
         "venues": ["imperial", "solana"],
         "type": "single_account_delta_neutral",
-        "min_start_usd": 100,
+        "min_start_usd": 25,
         "subscription_usd_mo": 0,
-        "summary": "Correlated hedged pairs (US500+SPY, XAU+PAXG, US100+QQQ, up to 4 slots) in one Solana account at flat 1 bps Imperial fee. Dedicated Legatus mode automates $250K+ daily held-volume points boost (+0.25x to +10x).",
+        "summary": "Imperial V2 on Solana defaults to $25 margin at 20x ($34.25 USDC). Hedge correlated pairs in up to four slots at 1 bp per fill. You can switch Legatus on during a session. Maelstrom starts at $25K daily volume. Season 1 allocates 16% of supply to 1M points.",
+        **IMPERIAL_METADATA,
         "guide_url": "https://sypherscore.com/vesper/guide/imperial",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=imperial",
+        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=imperial",
     },
     {
         "id": "vesper_lr",
@@ -74,7 +120,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "RISEx maker + Lighter RH hedge across 29 crypto, stock, index, and commodity perps with round-end flat verification. Dec 6 test wallet: $97/M SPY, $139/M BTC (excl. funding).",
         "guide_url": "https://sypherscore.com/vesper/guide/risex-lighter",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
     {
         "id": "txflow_mm",
@@ -85,7 +131,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Two-sided maker quoting on up to 3 TxFlow markets simultaneously (XAU, XAG, SPY, QQQ) with Maker v3.1 micro-dust exit bypass, per-market leverage, and separate funding accounting.",
         "guide_url": "https://sypherscore.com/vesper/guide/txflow-mm",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
     {
         "id": "dn_txflow_arcus",
@@ -96,7 +142,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Coordinated long/short delta-neutral pairs across TxFlow (maker) and Arcus (hedge) on SPY, QQQ, NVDA, and GLD with protective exits and flat checks.",
         "guide_url": "https://sypherscore.com/vesper/guide/dn-txflow",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
     {
         "id": "dn_arcus_risex",
@@ -107,7 +153,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Arcus maker leg paired with RISEx hedge from one EVM wallet with separate venue margin and round-end flat confirmation.",
         "guide_url": "https://sypherscore.com/vesper/guide/dn-risex",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
     {
         "id": "dn_arcus_lighter",
@@ -118,7 +164,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Arcus maker paired with Lighter on Robinhood Chain hedge with unified Stop and flat verification on both exchanges.",
         "guide_url": "https://sypherscore.com/arcus-lighter-delta-neutral-guide",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
     {
         "id": "entropy_atmos",
@@ -129,7 +175,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Dedicated HIP-3 maker mode for ANTH and SNDK on Hyperliquid via one-click trade-only agent key.",
         "guide_url": "https://sypherscore.com/entropy-trading-bot",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=entropy",
+        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=entropy",
     },
     {
         "id": "ondo_lumen",
@@ -151,7 +197,7 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Single-venue automated market making on Arcus with live session CPM tracking, automatic inventory reduction, and public orderbook monitoring at sypherscore.com/arcus.",
         "guide_url": "https://sypherscore.com/arcus-market-making-bot",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect?venue=arcus",
+        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=arcus",
     },
     {
         "id": "bulk_phoenix",
@@ -162,9 +208,181 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "subscription_usd_mo": 0,
         "summary": "Solana perpetuals market making (BULK AURA points, Phoenix Phantom delegated key) with $0/mo subscription.",
         "guide_url": "https://sypherscore.com/vesper-venues",
-        "cabinet_url": "https://sypherscore.com/pilot/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
 ]
+
+
+QFEX_REFERRAL_NOTE = (
+    "The 30% fee discount at https://qfex.com/@Vesper applies only to manual QFEX web UI trades, "
+    "not automated API bot trades."
+)
+
+
+def tool_estimate_qfex_tier_climb(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Offline Tier 5 scenarios. Round monetary outputs only after computing costs."""
+    def number(key, default):
+        value = args.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+            raise ValueError(f"{key} must be a number")
+        try:
+            value = float(value)
+        except OverflowError:
+            raise ValueError(f"{key} is out of range") from None
+        if not math.isfinite(value):
+            raise ValueError(f"{key} must be finite")
+        return value
+
+    target = 2_000_000
+    supplied = number("current_effective_volume_usd", 0)
+    reached = supplied >= target
+    # Keep the reported Tier 5 input below the threshold, without charging
+    # another cent of volume to an account that has already reached Tier 4.
+    current = target - 0.01 if reached else max(0.0, supplied)
+    remaining = 0.0 if reached else target - current
+    share = number("taker_share", 0.30)
+    if not 0.05 <= share <= 1:
+        raise ValueError("taker_share must be between 0.05 and 1")
+    deposit = number("deposit_usd", 0) if "deposit_usd" in args else None
+    if deposit is not None and deposit <= 0:
+        raise ValueError("deposit_usd must be positive")
+
+    turns_per_day = 100
+
+    def route(symbol, weight, taker, maker_bps, taker_bps, execution):
+        paid_maker = 1 - taker if maker_bps else 0
+        paid_taker = taker if taker_bps else 0
+        credit = weight * (paid_taker + 0.20 * paid_maker)
+        raw = remaining / credit
+        fees = 100 * (paid_taker * taker_bps + paid_maker * maker_bps)
+        cost = raw * (fees + execution) / 1_000_000
+        row = {
+            "symbol": symbol, "weight": weight, "effective_multiplier": round(credit, 10),
+            "maker_fee_bps": maker_bps, "taker_fee_bps": taker_bps,
+            "raw_volume_usd": round(raw, 2), "paid_taker_usd": round(raw * paid_taker, 2),
+            "paid_maker_usd": round(raw * paid_maker, 2),
+            "execution_cpm_usd": execution, "fee_cpm_usd": round(fees, 2),
+            "total_cpm_usd": round(execution + fees, 2), "total_cost_usd": round(cost, 2),
+        }
+        if deposit is not None:
+            turns = raw / deposit
+            if not math.isfinite(turns):
+                raise ValueError("deposit_usd is too small to model turnover")
+            row.update(required_turns=round(turns, 6), required_turns_per_day_30d=round(turns / 30, 6),
+                       estimated_days=round(turns / turns_per_day, 6), within_30_days=turns <= 30 * turns_per_day)
+        return row, cost
+
+    sndk, stock_cost = route("SNDK-USD", 5, share, 0, 1.5, 33)
+    us500, index_cost = route("US500-USD", 2, 0, 2, 5, 6)
+    result = {
+        "target_tier": 4, "window_days": 30, "target_effective_volume_usd": target,
+        "current_effective_volume_usd": current, "volume_clamped": current != supplied,
+        "tier_already_reached": reached,
+        "remaining_effective_volume_usd": round(remaining, 8), "taker_share": share,
+        "formula": "weight * (paid_taker + 0.20 * paid_maker). Zero-fee fills earn no credit.",
+        "sndk": sndk, "us500": us500,
+        "savings_usd": round(index_cost - stock_cost, 2),
+        "savings_pct": round(100 * (1 - stock_cost / index_cost), 2) if index_cost else 0,
+        "assumptions": "SNDK-USD uses the QFEX 0% maker / 1.5 bps taker deposit promo rate "
+                       "(standard Tier 5 stock fee is 5/10 bps per docs.qfex.com/qfex/fees, "
+                       "which raises the 30% taker scenario to ~$620.91). "
+                       "US500 assumes paid Tier 5 maker fills at 2 bps. Check your actual QFEX account fees. "
+                       "Dec 28, 2026 execution estimates exclude funding and rewards. "
+                       "Existing credit may expire as the 30 UTC dates roll.",
+        "referral_note": QFEX_REFERRAL_NOTE,
+        "calculator_url": "https://sypherscore.com/qfex-tier-5-fast-track",
+        "localized_urls": {lang: f"https://sypherscore.com/{lang}/qfex-tier-5-fast-track"
+                           for lang in ("ko", "zh", "ja")},
+        "cabinet_url": "https://sypherscore.com/vesper/connect",
+    }
+    if deposit is not None:
+        result.update(deposit_usd=deposit, assumed_turns_per_day=turns_per_day,
+                      turnover_note="One turn is raw volume equal to the deposit. Days are illustrative. "
+                                    "A pace taking over 30 days cannot reach the target before credit expires.")
+    return result
+
+
+def _today_utc() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+def _decimal_json(value: Any) -> str:
+    """Keep JSON number tokens exact without routing Decimal through binary floats."""
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            raise ValueError("Non-finite number")
+        return format(value, "f")
+    if isinstance(value, dict):
+        return "{" + ", ".join(json.dumps(k) + ": " + _decimal_json(v) for k, v in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(_decimal_json(v) for v in value) + "]"
+    return json.dumps(value, allow_nan=False)
+
+
+def _number(key: str, value: Any, spec: Dict[str, Any]) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise ValueError(f"{key} must be a number")
+    n = Decimal(str(value))
+    if not n.is_finite():
+        raise ValueError(f"{key} must be finite")
+    if spec["type"] == "integer" and n != n.to_integral_value():
+        raise ValueError(f"{key} must be an integer")
+    if "exclusiveMinimum" in spec and n <= spec["exclusiveMinimum"]:
+        raise ValueError(f"{key} must be greater than {spec['exclusiveMinimum']}")
+    if "minimum" in spec and n < Decimal(str(spec["minimum"])):
+        raise ValueError(f"{key} must be at least {spec['minimum']}")
+    if "maximum" in spec and n > spec["maximum"]:
+        raise ValueError(f"{key} must be at most {spec['maximum']}")
+    return n if n else Decimal(0)
+
+
+def tool_model_imperial_season_1(args: Dict[str, Any]) -> Dict[str, Any]:
+    if args.keys() - IMPERIAL_INPUTS.keys():
+        raise ValueError("Unknown Imperial model input")
+    inputs = {}
+    for key, spec in IMPERIAL_INPUTS.items():
+        n = _number(key, args.get(key, spec["default"]), spec)
+        if n.as_tuple().exponent < -18:
+            raise ValueError(f"{key} accepts at most 18 decimal places")
+        inputs[key] = n
+
+    s = SEASON_1
+    today = max(_today_utc(), date.fromisoformat(s["announced"]))
+    days = max(0, (date.fromisoformat(s["season_end"]) - today).days)
+    pre = max(0, (date.fromisoformat(s["cut_date"]) - today).days)
+    with localcontext() as ctx:
+        # Three factors with up to 18 fractional places, then up to 100,000 round trips.
+        ctx.prec = 96
+        oi = inputs["deposit_usd"] * inputs["leverage"] * inputs["oi_share"]
+        volume = 2 * oi * inputs["daily_rounds"]
+        effective = min(volume, oi * Decimal("35.7"))
+        tier = sum(effective >= threshold for threshold in LEGATUS_THRESHOLDS)
+        fee = volume * s["fee_bps"] / 10_000
+        unit = Decimal(s["supply_pct"]) / 100 / s["points_cap"]
+        point_value = inputs["fdv_usd"] * unit
+
+        # Only the user's estimate earns points. Prorated sevenths can recur.
+        after = inputs["weekly_points"] * s["weekly_after"] / s["weekly_before"]
+        earned = (inputs["weekly_points"] * pre + after * (days - pre)) / 7
+        earned = min(earned.quantize(Decimal("1e-18")), s["remaining_points"],
+                     s["points_cap"] - inputs["existing_points"])
+        total = inputs["existing_points"] + earned
+        return {
+            "inputs": inputs, **s,
+            "point_value_usd": point_value,
+            "sensitivity_table": [
+                {"fdv_usd": fdv, "point_value_usd": unit * fdv}
+                for fdv in (100_000_000, 250_000_000, 500_000_000, 1_000_000_000)
+            ],
+            "avg_oi": oi, "daily_volume": volume, "effective_daily_volume": effective,
+            "legatus_tier": f"L{tier}", "maelstrom_eligible": volume >= s["maelstrom_threshold_usd"],
+            "daily_fee_usd": fee, "as_of": today.isoformat(), "days_to_lock": days,
+            "weekly_points_after_cut": after, "projected_new_points": earned,
+            "projected_total_points": total, "projected_value_usd": total * point_value,
+            "projected_fees_usd": fee * days,
+            "calculator_url": IMPERIAL_CALCULATOR,
+            "disclaimer": "FDV sensitivity is illustrative arithmetic. Point value, eligibility and airdrop timing are not guaranteed.",
+        }
 
 
 def _http_get_text(path: str, timeout: float = 12.0) -> str:
@@ -174,8 +392,12 @@ def _http_get_text(path: str, timeout: float = 12.0) -> str:
         return resp.read().decode("utf-8", errors="replace")
 
 
+def _reject_constant(_value: str) -> None:
+    raise ValueError("Invalid JSON number")
+
+
 def _http_get_json(path: str, timeout: float = 12.0) -> Any:
-    return json.loads(_http_get_text(path, timeout=timeout))
+    return json.loads(_http_get_text(path, timeout=timeout), parse_constant=_reject_constant)
 
 
 def _http_post_mcp_tool(tool_name: str, args: Dict[str, Any], timeout: float = 15.0) -> Dict[str, Any]:
@@ -184,7 +406,7 @@ def _http_post_mcp_tool(tool_name: str, args: Dict[str, Any], timeout: float = 1
         "id": 1,
         "method": "tools/call",
         "params": {"name": tool_name, "arguments": args},
-    }).encode("utf-8")
+    }, default=float, allow_nan=False).encode("utf-8")
     req = urllib.request.Request(
         f"{BASE_URL}/api/mcp",
         data=body,
@@ -192,12 +414,18 @@ def _http_post_mcp_tool(tool_name: str, args: Dict[str, Any], timeout: float = 1
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        rpc = json.loads(resp.read().decode("utf-8", errors="replace"))
+        rpc = json.loads(resp.read().decode("utf-8", errors="replace"), parse_constant=_reject_constant)
+    if not isinstance(rpc, dict):
+        raise ValueError("Invalid remote MCP response")
     if "error" in rpc:
         raise ValueError(rpc["error"].get("message") or "Remote MCP error")
     res = rpc.get("result") or {}
     content = res.get("content") or []
-    payload = json.loads(content[0]["text"]) if content else {}
+    if not content or not isinstance(content[0], dict) or not isinstance(content[0].get("text"), str):
+        raise ValueError("Invalid remote MCP content")
+    payload = json.loads(content[0]["text"], parse_constant=_reject_constant)
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid remote MCP payload")
     if res.get("isError"):
         raise ValueError(payload.get("error") or "Tool returned error")
     return payload
@@ -208,15 +436,68 @@ def tool_get_funding_history(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def tool_get_stock_perps_scanner(args: Dict[str, Any]) -> Dict[str, Any]:
-    return _http_post_mcp_tool("get_stock_perps_scanner", args)
+    _validate_args("get_stock_perps_scanner", args)
+    category = args.get("category", "all").strip().lower()
+    symbol = args.get("symbol", "").strip().upper()
+    limit = int(args.get("limit", 15))
+    # Fetch the complete snapshot so a ticker outside the first page still matches.
+    try:
+        data = _http_get_json(SCANNER_PATH, timeout=12.0)
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"Scanner unavailable (HTTP {exc.code})") from exc
+    except OSError as exc:
+        if isinstance(getattr(exc, "reason", exc), (socket.timeout, TimeoutError)):
+            raise ValueError("Scanner request timed out") from exc
+        raise ValueError("Scanner unavailable") from exc
+    except ValueError as exc:
+        raise ValueError("Invalid scanner response") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Invalid scanner response")
+    markets = data.get("markets")
+    if data.get("ok") is False or (markets == [] and data.get("updated_ts") == 0):
+        raise ValueError("Scanner temporarily unavailable")
+    if not isinstance(markets, list):
+        raise ValueError("Invalid scanner markets")
+
+    matches = []
+    for row in markets:
+        if not isinstance(row, dict) or not isinstance(row.get("symbol"), str):
+            raise ValueError("Invalid scanner market")
+        kind = str(row.get("category", "")).lower()
+        if kind in ("metal", "commodity"):
+            kind = "commodity" if category == "commodity" else "metal"
+        if category != "all" and category != kind:
+            continue
+        if symbol and symbol not in row["symbol"].upper() and symbol not in str(row.get("name", "")).upper():
+            continue
+        matches.append({**row, "category": kind})
+    return {
+        "source": f"{BASE_URL}/best-stock-perps-trading-bot",
+        "api_url": f"{BASE_URL}{SCANNER_PATH}",
+        "timestamp": data.get("updated_ts", data.get("timestamp")),
+        "updated_ts": data.get("updated_ts"),
+        "category": category, "returned": min(len(matches), limit), "total_matched": len(matches),
+        "markets": matches[:limit],
+        "execution_links": {
+            "vesper_axis_hl_lighter_from_50": f"{BASE_URL}/vesper-axis",
+            "qfex_desk": f"{BASE_URL}/vesper/qfex",
+            "cpm_calculator": POINTS_CALCULATOR,
+        },
+    }
 
 
 def tool_check_risex_wallet(args: Dict[str, Any]) -> Dict[str, Any]:
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", args.get("address", "").strip()):
+        raise ValueError("Invalid EVM address")
     return _http_post_mcp_tool("check_risex_wallet", args)
 
 
 def tool_estimate_points_roi(args: Dict[str, Any]) -> Dict[str, Any]:
-    return _http_post_mcp_tool("estimate_points_roi", args)
+    out = _http_post_mcp_tool("estimate_points_roi", args)
+    if str(out.get("venue") or args.get("venue")).strip().lower() == "imperial_solana":
+        out = {**IMPERIAL_METADATA, "interactive_calculator_url": IMPERIAL_CALCULATOR,
+               "deposit_simulator_url": DEPOSIT_SIMULATOR, **out}
+    return out
 
 
 def tool_get_qfex_benchmark(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -235,7 +516,7 @@ def tool_get_qfex_benchmark(args: Dict[str, Any]) -> Dict[str, Any]:
         },
         "referral_and_pool": {
             "referral_link": "https://qfex.com/@Vesper",
-            "referral_rebate": "30% of trading fees back",
+            "referral_rebate": QFEX_REFERRAL_NOTE,
             "weekly_reward_pool": "https://sypherscore.com/vesper/reward-pool",
         },
     }
@@ -351,7 +632,15 @@ def tool_calculate_perp_dex_cpm(args: Dict[str, Any]) -> Dict[str, Any]:
             row["breakeven_usd_per_point"] = round(total_cpm / points_per_1m, 6)
         comparison.append(row)
 
+    variable = exch_cpm + builder_cpm + slip_cpm
+    overhead = float(args.get("subscription_usd_mo", 0)) + float(args.get("vps_usd_mo", 0))
+    drag = overhead * 1_000_000 / monthly_vol
     return {
+        "net_fee_bps": round(blended_fee_bps, 4),
+        "variable_cpm_usd": round(variable, 2),
+        "fixed_cost_drag_cpm_usd": round(drag, 2),
+        "all_in_cpm_usd_per_1m": round(variable + drag, 2),
+        "monthly_total_cost_usd": round(variable * monthly_vol / 1_000_000 + overhead, 2),
         "inputs": {
             "monthly_volume_usd": monthly_vol,
             "maker_fee_bps": maker_fee_bps,
@@ -372,9 +661,10 @@ def tool_recommend_vesper_mode(args: Dict[str, Any]) -> Dict[str, Any]:
     goal = str(args.get("goal") or "").strip().lower()
     capital = float(args.get("capital_usd") or 0.0)
 
+    prefer_dn = args.get("prefer_delta_neutral", False)
     matches = []
     for m in MODES_CATALOG:
-        score = 0
+        score = 5 if prefer_dn and "delta_neutral" in m["type"] else 0
         if venue and any(venue in v or v in venue for v in m["venues"]):
             score += 10
         if goal:
@@ -396,9 +686,10 @@ def tool_recommend_vesper_mode(args: Dict[str, Any]) -> Dict[str, Any]:
     matches.sort(key=lambda x: x[0], reverse=True)
     top = [m for _, m in matches[:4]] or MODES_CATALOG[:3]
     return {
-        "query": {"venue": venue or "any", "goal": goal or "general", "capital_usd": capital or None},
+        "query": {"venue": venue or "any", "goal": goal or "general", "capital_usd": capital or None,
+                  "prefer_delta_neutral": prefer_dn},
         "recommendations": top,
-        "connect_cabinet": "https://sypherscore.com/pilot/vesper/connect",
+        "connect_cabinet": "https://sypherscore.com/vesper/connect",
         "non_custodial_note": "All Vesper modes trade on the user's own account via trade-only API/session keys with zero withdrawal rights and $0/month subscription.",
     }
 
@@ -407,12 +698,19 @@ def tool_get_live_modes_catalog(_args: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "brand": "Vesper by SypherScore (not affiliated with Vesper Finance)",
         "subscription_usd_mo": 0,
-        "connect_cabinet": "https://sypherscore.com/pilot/vesper/connect",
+        "connect_cabinet": "https://sypherscore.com/vesper/connect",
         "pricing_md": "https://sypherscore.com/pricing.md",
         "llms_txt": "https://sypherscore.com/llms.txt",
+        "modes_count": len(MODES_CATALOG),
+        "deposit_simulator_url": DEPOSIT_SIMULATOR,
         "modes": MODES_CATALOG,
     }
 
+
+READ_ONLY_ANNOTATIONS = {
+    "readOnlyHint": True, "destructiveHint": False,
+    "idempotentHint": True, "openWorldHint": False,
+}
 
 TOOLS_SPEC = [
     {
@@ -455,11 +753,12 @@ TOOLS_SPEC = [
     },
     {
         "name": "get_stock_perps_scanner",
-        "description": "Scan live 24/7 tokenized stock, index, and metal perpetual markets (US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) across Perp DEXs with cross-venue funding spreads, Ondo bid/ask spreads & volume, and audited QFEX 7d CPM.",
+        "description": "Filter the live 24/7 stock, index and metal perpetual snapshot by category and ticker. Includes funding spreads, Ondo quotes and QFEX 7-day CPM where available.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "category": {"type": "string", "enum": ["all", "stock", "index", "commodity"], "default": "all"},
+                "category": {"type": "string", "enum": ["all", "stock", "index", "metal", "commodity"], "default": "all",
+                             "description": "Use metal for gold and silver. The legacy commodity alias is also accepted."},
                 "symbol": {"type": "string", "description": "Optional ticker filter (e.g., NVDA, US500, XAU, TSLA, SNDK)."},
                 "limit": {"type": "integer", "default": 15, "minimum": 1, "maximum": 30},
             },
@@ -478,7 +777,7 @@ TOOLS_SPEC = [
     },
     {
         "name": "estimate_points_roi",
-        "description": "Estimate expected Perp DEX trading volume, points break-even, scenario ROI, and Vesper ($0/mo) vs paid SaaS subscription savings for a USD cost budget across QFEX, Vesper AXIS, PopDEX Cup, Imperial Solana, and Ondo Perps.",
+        "description": f"Estimate volume, points break-even, scenario ROI and subscription savings for a cost budget. Imperial Season 1 allocates 16% to 1M points. Model FDV separately at {IMPERIAL_CALCULATOR}",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -496,13 +795,15 @@ TOOLS_SPEC = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "monthly_volume_usd": {"type": "number", "default": 1000000, "description": "Expected monthly notional volume in USD."},
+                "monthly_volume_usd": {"type": "number", "default": 1000000, "exclusiveMinimum": 0, "description": "Expected monthly notional volume in USD."},
                 "maker_fee_bps": {"type": "number", "default": 0.0},
                 "taker_fee_bps": {"type": "number", "default": 2.0},
                 "maker_share": {"type": "number", "default": 0.85, "description": "Fraction of volume filled as maker (0.0 to 1.0)."},
-                "fee_rebate_pct": {"type": "number", "default": 0.0, "description": "Referral or tier fee rebate fraction (e.g. 0.30 for 30% QFEX rebate)."},
+                "fee_rebate_pct": {"type": "number", "default": 0.0, "description": "Applicable fee rebate fraction. Exclude manual-only discounts for bots."},
                 "adverse_selection_bps": {"type": "number", "default": 0.40},
                 "builder_fee_bps": {"type": "number", "default": 0.0},
+                "subscription_usd_mo": {"type": "number", "default": 0, "minimum": 0, "maximum": 100000},
+                "vps_usd_mo": {"type": "number", "default": 0, "minimum": 0, "maximum": 100000},
                 "points_per_1m": {"type": "number", "default": 0.0, "description": "Optional estimated points earned per $1M volume to compute $/point break-even."},
             },
         },
@@ -515,16 +816,43 @@ TOOLS_SPEC = [
             "properties": {
                 "venue": {"type": "string", "description": "Target venue (popdex, qfex, hyperliquid, lighter, imperial, risex, txflow, arcus, entropy, bulk, phoenix, ondo)."},
                 "goal": {"type": "string", "description": "Goal such as 'cup', 'delta-neutral', 'low-cost volume', 'legatus', or 'points'."},
-                "capital_usd": {"type": "number", "description": "Optional starting capital in USD."},
+                "capital_usd": {"type": "number", "minimum": 0, "description": "Optional starting capital in USD."},
+                "prefer_delta_neutral": {"type": "boolean", "default": False},
             },
         },
     },
     {
         "name": "get_live_modes_catalog",
-        "description": "Return the full structured catalog of all live non-custodial Vesper modes, $0/month fee structure, rebates, and official documentation links.",
+        "description": "Return Vesper modes, fees, rebates, guides, Imperial Season 1 allocation, emission cut and calculator links.",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    {
+        "name": "estimate_qfex_tier_climb",
+        "title": "QFEX Tier 5 Fast-Track",
+        "description": "Estimate Tier 5 to Tier 4 volume and costs for SNDK-USD vs paid US500-USD maker fills over 30 UTC dates. No orders or account access.",
+        "annotations": READ_ONLY_ANNOTATIONS,
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "current_effective_volume_usd": {
+                    "type": "number", "default": 0, "minimum": 0, "exclusiveMaximum": 2000000,
+                    "description": "Credited 30-day USD volume. Negative inputs count as zero. At Tier 4 the Tier 5 input caps at $1,999,999.99 and remaining volume is zero.",
+                },
+                "taker_share": {"type": "number", "default": 0.30, "minimum": 0.05, "maximum": 1.0,
+                                "description": "Fraction of SNDK-USD volume filled as taker."},
+                "deposit_usd": {"type": "number", "exclusiveMinimum": 0,
+                                "description": "Optional deposit for turnover and time scenarios."},
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
+
+for tool in TOOLS_SPEC:
+    tool["annotations"] = READ_ONLY_ANNOTATIONS
+    tool["inputSchema"]["additionalProperties"] = False
+
+TOOL_SCHEMAS = {t["name"]: t["inputSchema"] for t in TOOLS_SPEC}
 
 TOOL_HANDLERS = {
     "get_qfex_benchmark": tool_get_qfex_benchmark,
@@ -536,6 +864,7 @@ TOOL_HANDLERS = {
     "calculate_perp_dex_cpm": tool_calculate_perp_dex_cpm,
     "recommend_vesper_mode": tool_recommend_vesper_mode,
     "get_live_modes_catalog": tool_get_live_modes_catalog,
+    "estimate_qfex_tier_climb": tool_estimate_qfex_tier_climb,
 }
 
 RESOURCES_SPEC = [
@@ -554,25 +883,52 @@ RESOURCES_SPEC = [
     {
         "uri": "vesper://live-metrics.json",
         "name": "Vesper Unified Multi-Venue Public Metrics (JSON)",
-        "description": "Structured public metrics across all 9 Vesper venues (AXIS 18 pairs, QFEX, PopDEX Cup, Imperial Legatus, Ondo LUMEN, Arcus, TxFlow v3.1, RISEx, Entropy).",
+        "description": "Structured public metrics across Vesper venues (AXIS 18 pairs, QFEX, PopDEX Cup, Imperial V2 Legatus, Ondo LUMEN, Arcus, TxFlow v3.1, RISEx, Entropy).",
         "mimeType": "application/json",
     },
 ]
 
 
-def handle_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    method = req.get("method")
-    req_id = req.get("id")
-    params = req.get("params") or {}
+def _validate_args(name: str, args: Dict[str, Any]) -> None:
+    schema = TOOL_SCHEMAS[name]
+    for key in schema.get("required", []):
+        if key not in args or not args[key]:
+            raise ValueError(f"{key} is required")
+    for key, value in args.items():
+        spec = schema["properties"][key]
+        if spec["type"] in ("number", "integer"):
+            _number(key, value, spec)
+        elif spec["type"] == "boolean" and not isinstance(value, bool):
+            raise ValueError(f"{key} must be a boolean")
+        elif spec["type"] == "string":
+            if not isinstance(value, str):
+                raise ValueError(f"{key} must be a string")
+            if "enum" in spec and value.strip().lower() not in spec["enum"]:
+                raise ValueError(f"{key} must be one of {', '.join(spec['enum'])}")
 
-    if method == "notifications/initialized":
-        return None
+
+def handle_request(req: Any) -> Optional[Dict[str, Any]]:
+    req_id = req.get("id") if isinstance(req, dict) else None
 
     def ok(result: Any) -> Dict[str, Any]:
         return {"jsonrpc": "2.0", "id": req_id, "result": result}
 
     def err(code: int, message: str) -> Dict[str, Any]:
         return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+    if isinstance(req_id, bool) or not isinstance(req_id, (str, int, type(None))):
+        req_id = None
+        return err(-32600, "Invalid request id")
+    if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
+        return err(-32600, "Invalid Request")
+    method = req.get("method")
+    if not isinstance(method, str):
+        return err(-32600, "Invalid method")
+    if "id" not in req or method.startswith("notifications/"):
+        return None
+    params = req.get("params", {})
+    if not isinstance(params, dict):
+        return err(-32602, "params must be an object")
 
     if method == "initialize":
         return ok({
@@ -586,40 +942,59 @@ def handle_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return ok({"tools": TOOLS_SPEC})
     if method == "tools/call":
         name = params.get("name")
-        arguments = params.get("arguments") or {}
-        handler = TOOL_HANDLERS.get(name)
+        arguments = params.get("arguments", {})
+        if not isinstance(name, str) or not isinstance(arguments, dict):
+            return err(-32602, "Expected a tool name and an arguments object")
+        # Keep the v1.5 stdio-only model callable by existing clients.
+        if name == "model_imperial_season_1":
+            handler, properties = tool_model_imperial_season_1, IMPERIAL_INPUTS
+        else:
+            handler = TOOL_HANDLERS.get(name)
+            properties = TOOL_SCHEMAS.get(name, {}).get("properties", {})
         if not handler:
             return err(-32602, f"Unknown tool: {name}")
+        if arguments.keys() - properties.keys():
+            return err(-32602, f"Unknown argument for {name}")
         try:
+            if name not in ("model_imperial_season_1", "get_stock_perps_scanner", "estimate_qfex_tier_climb"):
+                _validate_args(name, arguments)
             payload = handler(arguments)
+            body = (_decimal_json(payload) if name == "model_imperial_season_1"
+                    else json.dumps(payload, indent=2, allow_nan=False))
             return ok({
-                "content": [{"type": "text", "text": json.dumps(payload, indent=2, sort_keys=False)}],
+                "content": [{"type": "text", "text": body}],
                 "isError": False,
             })
-        except Exception as e:
-            return ok({
-                "content": [{"type": "text", "text": json.dumps({"ok": False, "error": str(e)})}],
-                "isError": True,
-            })
+        except json.JSONDecodeError:
+            message = "Invalid JSON response from upstream"
+        except ValueError as exc:
+            message = str(exc)
+        except Exception:
+            message = "Data temporarily unavailable"
+        return ok({
+            "content": [{"type": "text", "text": json.dumps({"ok": False, "error": message})}],
+            "isError": True,
+        })
     if method == "resources/list":
         return ok({"resources": RESOURCES_SPEC})
     if method == "resources/read":
         uri = params.get("uri")
-        if uri == "vesper://llms.txt":
-            text = _http_get_text("/llms.txt")
-            mime = "text/markdown"
-        elif uri == "vesper://pricing.md":
-            text = _http_get_text("/pricing.md")
-            mime = "text/markdown"
-        elif uri == "vesper://live-metrics.json":
-            text = _http_get_text("/static/data/vesper-live-metrics.json")
-            mime = "application/json"
-        else:
-            return err(-32602, f"Unknown resource URI: {uri}")
+        try:
+            if uri == "vesper://llms.txt":
+                text = _http_get_text("/llms.txt")
+                mime = "text/markdown"
+            elif uri == "vesper://pricing.md":
+                text = _http_get_text("/pricing.md")
+                mime = "text/markdown"
+            elif uri == "vesper://live-metrics.json":
+                text = _http_get_text("/static/data/vesper-live-metrics.json")
+                mime = "application/json"
+            else:
+                return err(-32602, f"Unknown resource URI: {uri}")
+        except OSError:
+            return err(-32603, "Resource temporarily unavailable")
         return ok({"contents": [{"uri": uri, "mimeType": mime, "text": text}]})
 
-    if req_id is None:
-        return None
     return err(-32601, f"Method not found: {method}")
 
 
@@ -629,8 +1004,8 @@ def main() -> int:
         if not line:
             continue
         try:
-            req = json.loads(line)
-        except json.JSONDecodeError as e:
+            req = json.loads(line, parse_float=Decimal, parse_constant=_reject_constant)
+        except (ValueError, InvalidOperation, RecursionError) as e:
             resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {e}"}}
             sys.stdout.write(json.dumps(resp) + "\n")
             sys.stdout.flush()

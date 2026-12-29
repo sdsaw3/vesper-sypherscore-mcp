@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vesper-sypherscore-mcp"
-version = "1.4.0"
-description = "Zero-dependency read-only MCP server for 29-exchange historical funding backtests, 24/7 stock perps scanner, live spreads, QFEX CPM benchmarks, and Vesper mode discovery."
+version = "1.6.0"
+description = "Zero-dependency read-only MCP server for 29-exchange historical funding backtests, 24/7 stock perps scanner, live spreads, QFEX Tier 5 Fast-Track and CPM benchmarks, and Vesper mode discovery."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
