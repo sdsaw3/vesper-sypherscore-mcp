@@ -2,6 +2,8 @@
 
 [English](README.md) | [中文](README.zh-CN.md) | [한국어](README.ko.md) | [日本語](README.ja.md)
 
+[![Glama MCP Connector](https://glama.ai/mcp/connectors/com.sypherscore/vesper/badges/score.svg)](https://glama.ai/mcp/connectors/com.sypherscore/vesper) [![Glama MCP Server](https://glama.ai/mcp/servers/sdsaw3/vesper-sypherscore-mcp/badges/score.svg)](https://glama.ai/mcp/servers/sdsaw3/vesper-sypherscore-mcp) [![Awesome MCP Servers](https://sagargupta.online/awesome-mcp-servers/badge.svg)](https://sagargupta.online/awesome-mcp-servers/?q=Vesper%20by%20SypherScore)
+
 Use 10 read-only tools for funding spreads across 29 exchanges, stock perps, QFEX execution costs and Vesper mode discovery. The server never places orders, signs transactions or requests account credentials. Vesper by SypherScore is unrelated to Vesper Finance.
 
 The registry name is `com.sypherscore/vesper`. Both `POST /api/mcp` and `POST /mcp` accept JSON-RPC 2.0 over Streamable HTTP (MCP 2025-03-26). [GET /mcp](https://sypherscore.com/mcp) opens the documentation. Local stdio runs on Python 3.9+ with no third-party packages.
