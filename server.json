@@ -2,12 +2,12 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.sypherscore/vesper",
   "title": "Vesper by SypherScore",
-  "description": "10 Perp DEX tools: 29-DEX funding backtests, 24/7 stock perps, QFEX/PopDEX/Imperial/AXIS CPM & ROI.",
+  "description": "10 Perp DEX tools: 29-DEX funding backtests, 24/7 stock & oil perps, QFEX/PopDEX/Imperial/AXIS DN.",
   "repository": {
     "url": "https://github.com/sdsaw3/vesper-sypherscore-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "websiteUrl": "https://sypherscore.com/mcp",
   "remotes": [
     {
