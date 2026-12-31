@@ -15,7 +15,7 @@ Call `estimate_qfex_tier_climb` with an empty arguments object to compare the co
 | Route | Raw volume | Cost per $1M | Estimated cost |
 |---|---:|---:|---:|
 | SNDK-USD, 5x weight, 30% taker | $1.33M including $400K paid taker | $33 spread + $45 fees | $104 |
-| US500-USD, 2x weight, paid maker at 2 bps | $5M | $18 7d execution + $200 fees | ~$1,090 |
+| US500-USD, 2x weight, paid maker at 2 bps | $5M | $6 execution + $200 fees | ~$1,030 |
 
 The difference is about $926 (90%) before funding and rewards. Check your account fees. The US500 comparison requires paid maker fills. The [30% referral discount](https://qfex.com/@Vesper) applies only to manual QFEX web UI trades. Automated API bot trades do not qualify.
 
@@ -25,9 +25,11 @@ All inputs are optional. `current_effective_volume_usd` defaults to 0. No extra 
 
 ## Vesper modes
 
-- Imperial V2 on Solana (99% of Solana perp interface volume on DeFiLlama, 5 pairs including Crude Oil WTI/BRENTOIL, 7d fleet CPM $130.0/M) defaults to $25 margin (Standard) or ~$410+ (Legatus). Legatus credits the lesser of traded volume and average open interest times 35.7 per UTC day. Weekly Season 1 issuance drops to 15,000 points on 2027-01-03. Points lock on 2027-05-15. The estimated airdrop date is 2027-06-15. [Season 1 calculator](https://sypherscore.com/imperial-season-1-airdrop-calculator) and [deposit simulator](https://sypherscore.com/perp-dex-deposit-simulator).
-- PopDEX offers up to $124K across six Trading Cup pools plus $300K+ weekly MegaPop. The Cup runs from December 14, 2026 to January 11, 2027.
-- Vesper AXIS covers 18 pairs on Hyperliquid HIP-3 and Lighter RH, starting at $50.
+- Imperial V2 on Solana supports [24/7 Crude Oil perps](https://sypherscore.com/imperial-oil-perps-bot) on WTI and BRENTOIL in Standard mode only, up to 15x. The $25 margin and 20x defaults apply to non-oil pairs.
+- In the 2026-12-31 snapshot, Vesper accounted for 99% of Solana perp interface volume on [DeFiLlama](https://defillama.com/protocol/vesper-by-sypherscore). Imperial volume across all pairs reached $10.42M in one UTC day and $125.3M+ in total.
+- Legatus credits the lesser of traded volume and average open interest times 35.7 per UTC day. Weekly Season 1 issuance drops to 15,000 points on 2027-01-03. Points lock on 2027-05-15. The estimated airdrop date is 2027-06-15. [Season 1 calculator](https://sypherscore.com/imperial-season-1-airdrop-calculator) and [deposit simulator](https://sypherscore.com/perp-dex-deposit-simulator).
+- PopDEX offers up to $124K across six Trading Cup pools plus a variable weekly MegaPop prize pool. The Cup runs from December 14, 2026 to January 11, 2027.
+- Vesper AXIS covers 18 pairs on Hyperliquid HIP-3 and Lighter RH, starting at $50. Other delta-neutral routes include QFEX x AXIS DN and RISEx x AXIS DN.
 
 ## Client setup
 
@@ -111,15 +113,19 @@ Local stdio with the Windows Python launcher
 | `get_qfex_benchmark` | Live 7-day rolling QFEX CPM & volume (`/static/qfex_public.json`) plus the verified 206,974-round ($170.19M) Dec 2026 dataset across US500, US100, GOLD, AAPL, TSLA, and SNDK. |
 | `get_funding_opportunities` | Live perpetual funding rates and top cross-exchange arbitrage spreads across 22 DEX and 7 CEX venues (`/api/funding`). |
 | `get_funding_history` | 1 to 30-day historical funding rate and cross-exchange delta-neutral APR backtests (average, median, min/max, % positive hours, daily series) across 29 exchanges. |
-| `get_stock_perps_scanner` | Live 24/7 tokenized stock, index, and metal perpetual scanner (US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) combining cross-venue funding spreads, Ondo bid/ask & volume, and audited QFEX 7d CPM. |
+| `get_stock_perps_scanner` | Live 24/7 tokenized stock, index, metal and oil perpetual scanner (WTI, BRENTOIL, CL, OIL, US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) combining cross-venue funding spreads, Ondo bid/ask & volume, and audited QFEX 7d CPM. |
 | `check_risex_wallet` | On-chain RISEx Passport lookup by EVM wallet address (`0x...`) from SypherScore's RISE chain index (5,000+ traders, $5.7B+ volume): score, tier, leaderboard rank, 30d/lifetime volume, PnL, fees, and liquidations. |
 | `estimate_points_roi` | Budget-based Perp DEX volume, points break-even, scenario ROI, and Vesper ($0/mo) vs paid SaaS ($149/mo) savings across QFEX, Vesper AXIS, PopDEX Cup, Imperial Solana, and Ondo Perps. |
 | `calculate_perp_dex_cpm` | Computes all-in Cost per $1M Volume (CPM), monthly cost, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS plans. |
-| `recommend_vesper_mode` | Recommends the right non-custodial Vesper mode by venue (`popdex`, `qfex`, `hyperliquid`, `lighter`, `imperial`, `risex`, `txflow`, `arcus`, `entropy`, `bulk`, `phoenix`, `ondo`), capital, and goal. |
+| `recommend_vesper_mode` | Recommends the right non-custodial Vesper mode by venue (`popdex`, `qfex`, `hyperliquid`, `lighter`, `imperial`, `risex`, `txflow`, `arcus`, `entropy`, `axis`, `ondo`), capital, and goal. |
 | `get_live_modes_catalog` | Returns the full structured catalog of all live modes, $0/month pricing, referral rebates, and setup guides. |
 | `estimate_qfex_tier_climb` | Compare the raw volume and estimated cost to move from QFEX Tier 5 to Tier 4. |
 
 Existing stdio clients can still call `model_imperial_season_1` directly. It is omitted from the shared discovery list.
+
+## Prompts
+
+Use `prompts/list` to see optional arguments and `prompts/get` to load a prompt. The five prompts are `qfex-fast-track`, `compare-stock-perps`, `estimate-points-roi`, `find-funding-arb` and `recommend-vesper-bot`.
 
 ## Available Resources
 

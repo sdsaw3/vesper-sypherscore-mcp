@@ -1,16 +1,19 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "vesper-sypherscore-mcp"
-version = "1.6.0"
-description = "Zero-dependency read-only MCP server for 29-exchange historical funding backtests, 24/7 stock perps scanner, live spreads, QFEX Tier 5 Fast-Track and CPM benchmarks, and Vesper mode discovery."
+version = "1.8.0"
+description = "Read-only MCP server for 29-exchange funding, 24/7 Imperial WTI and BRENTOIL perps on Solana, QFEX and RISEx AXIS delta-neutral routes, and execution costs."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.9"
-keywords = ["mcp", "perp-dex", "defi", "trading-bot", "qfex", "popdex", "hyperliquid", "lighter", "funding-rates"]
+keywords = ["mcp", "perp-dex", "defi", "trading-bot", "qfex", "popdex", "hyperliquid", "lighter", "funding-rates", "imperial", "solana", "stock-perps", "delta-neutral", "vesper", "sypherscore"]
 urls = { Homepage = "https://sypherscore.com/mcp", Repository = "https://github.com/sdsaw3/vesper-sypherscore-mcp" }
 
 [project.scripts]
 vesper-sypherscore-mcp = "server:main"
+
+[tool.setuptools]
+py-modules = ["server"]

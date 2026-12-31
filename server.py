@@ -20,14 +20,33 @@ from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Dict, List, Optional
 
 SERVER_NAME = "vesper-sypherscore-mcp"
-SERVER_VERSION = "1.6.0"
-PROTOCOL_VERSION = "2024-11-05"
+SERVER_VERSION = "1.8.0"
+PROTOCOL_VERSION = "2025-03-26"
 BASE_URL = "https://sypherscore.com"
 USER_AGENT = f"{SERVER_NAME}/{SERVER_VERSION} (+https://sypherscore.com/mcp)"
 IMPERIAL_CALCULATOR = f"{BASE_URL}/imperial-season-1-airdrop-calculator"
 DEPOSIT_SIMULATOR = f"{BASE_URL}/perp-dex-deposit-simulator"
 POINTS_CALCULATOR = f"{BASE_URL}/perp-dex-points-value"
 SCANNER_PATH = "/api/public/stock-perps-scanner"
+
+AXIS_ROUTES = ["Hyperliquid HIP-3 x Lighter RH", "QFEX x AXIS DN", "RISEx x AXIS DN"]
+IMPERIAL_OIL = {
+    "oil_guide_url": "https://sypherscore.com/imperial-oil-perps-bot",
+    "oil_perps": "24/7 Crude Oil perpetuals (WTI and BRENTOIL) run in Standard mode up to 15x, not in Legatus.",
+    "volume_snapshot": (
+        "2026-12-31. Vesper accounted for 99% of Solana perp interface volume on DeFiLlama. "
+        "Vesper on Imperial recorded $10.42M in one UTC day and $125.3M+ in total across all pairs."
+    ),
+}
+
+POINTS_ROI_ALIASES = {
+    "qfex": "qfex_us500", "us500": "qfex_us500",
+    "sndk": "qfex_sndk", "anthropic": "qfex_sndk",
+    "imperial": "imperial_solana", "solana": "imperial_solana",
+    "popdex": "popdex_cup", "cup": "popdex_cup",
+    "axis": "vesper_axis", "dn": "vesper_axis", "delta_neutral": "vesper_axis",
+    "ondo": "lumen_ondo", "lumen": "lumen_ondo",
+}
 
 SEASON_1 = {
     "announced": "2026-12-25", "supply_pct": 16,
@@ -38,9 +57,10 @@ SEASON_1 = {
 }
 # The HTTP catalog also exposes the announcement under these field names.
 IMPERIAL_METADATA = {
+    **IMPERIAL_OIL,
     "calculator_url": IMPERIAL_CALCULATOR,
     "season_1": {
-        **SEASON_1,
+        **SEASON_1, "seasonal_supply_pct": 30, "s2_supply_pct": 8,
         "points_total": SEASON_1["points_cap"], "s1_supply_pct": SEASON_1["supply_pct"],
         "minted_at_announcement": SEASON_1["minted_points"],
         "remaining_at_announcement": SEASON_1["remaining_points"],
@@ -71,33 +91,51 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "venues": ["popdex"],
         "type": "taker_cup_autopilot",
         "min_start_usd": 15,
+        "recommended_start_usd": 50,
         "subscription_usd_mo": 0,
-        "summary": "Dec 14, 2026 to Jan 11, 2027. Up to $124K across 6 Cup pools plus $300K+ weekly MegaPop. Start from $15 USDT with no gas. Eligible taker volume counts for the Cup. One MegaPop ticket per $30K of eligible weekly volume. Personal API scripts are excluded. Code SYPHER gives 20% off PopDEX fees.",
+        "summary": (
+            "Dec 14, 2026 to Jan 11, 2027. Up to $124K across 6 stackable Cup pools. "
+            "100% of Vesper Taker volume counts for the Cup. Personal API scripts are excluded. "
+            "The weekly MegaPop prize pool varies. One ticket per $30K of eligible weekly volume. "
+            "VIP 0-2 counts Maker and Taker. VIP 3+ counts Taker only. "
+            "Maker Eco is live on BTC and ETH. Balanced mixes Maker and Taker orders. "
+            "PopDEX Wave 3 Live Hot-Swap lets you change mode, pace, margin, leverage and markets while RUNNING. "
+            "Minimum deposit $15 USDT, recommended $50+ USDT. No gas. SYPHER gives 20% off PopDEX fees. "
+            "As of Dec 30, 2026, Vesper recorded $79.0M+ on PopDEX ($20.2M in W51) and 408K+ fills. "
+            "W52 cabinet CPM was about $134/M overall and $225/M for Taker Cup before builder fees."
+        ),
         "guide_url": "https://sypherscore.com/vesper/guide/popdex-cup",
         "cabinet_url": "https://sypherscore.com/vesper-popdex",
     },
     {
-        "id": "vesper_axis",
-        "name": "Vesper AXIS (Hyperliquid HIP-3 x Lighter RH)",
-        "venues": ["hyperliquid", "entropy", "lighter"],
+        "id": "vesper-axis",
+        "name": "Vesper AXIS (" + ", ".join(AXIS_ROUTES) + ")",
+        "venues": ["hyperliquid", "entropy", "lighter", "qfex", "risex"],
+        "routes": AXIS_ROUTES,
         "type": "cross_venue_delta_neutral",
         "min_start_usd": 50,
         "subscription_usd_mo": 0,
-        "summary": "Vesper AXIS trades 18 stock, index and metal pairs across Hyperliquid HIP-3 and Lighter RH. Start from $50 ($25 USDC + $25 USDG). No performance or withdrawal fees. Lighter Standard taker fee is 0%. The HL builder fee is 0.2 bp. Traders keep all venue points.",
+        "summary": "Vesper AXIS trades 18 stock, index and metal pairs across Hyperliquid HIP-3 and Lighter RH. Start from $50 ($25 USDC + $25 USDG). No performance or withdrawal fees. Lighter Standard taker fee is 0%. The HL builder fee is 0.2 bp. Other cross-venue routes include QFEX x AXIS DN and RISEx x AXIS DN.",
         "guide_url": "https://sypherscore.com/vesper/guide/axis",
         "cabinet_url": "https://sypherscore.com/vesper-axis",
     },
     {
         "id": "qfex",
-        "name": "Vesper QFEX (Smart Taker + Maker)",
+        "name": "Vesper QFEX (24/7 US Stocks & Commodities)",
         "venues": ["qfex"],
         "type": "single_venue_maker_smart_taker",
-        "min_start_usd": 50,
+        "min_start_usd": 25,
         "subscription_usd_mo": 0,
-        "summary": "QFEX Tier 5 Fast-Track estimates $104 for SNDK-USD at 30% taker vs $1,030 for paid US500-USD maker fills to reach $2M effective in 30 days. Dec 28 execution estimates exclude funding and rewards. Vesper charges $0 per month and $0 per trade. The 30% discount covers manual web UI trades only.",
+        "summary": (
+            "The 2-market default is ANTHROPIC-USD + SNDK-USD at 5x from $25. "
+            "SNDK-USD alone starts at $10. The SNDK-USD deposit promo offers 0% maker / 1.5 bps taker. "
+            "The standard Tier 5 stock rate is 5/10 bps. Check your account rate. CL-USD has 0% maker fees. "
+            "With 0% Growth Mode or reduced-fee pricing, Vesper auto-routes to US500-USD. "
+            "Vesper charges $0 per month and $0 per trade. The 30% discount covers manual web UI trades only."
+        ),
         "calculator_url": "https://sypherscore.com/qfex-tier-5-fast-track",
-        "guide_url": "https://sypherscore.com/vesper/guide/qfex",
-        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=qfex",
+        "guide_url": "https://sypherscore.com/qfex-trading-bot",
+        "cabinet_url": "https://sypherscore.com/vesper/qfex",
     },
     {
         "id": "imperial_solana",
@@ -105,21 +143,30 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "venues": ["imperial", "solana"],
         "type": "single_account_delta_neutral",
         "min_start_usd": 25,
-        "subscription_usd_mo": 0,
-        "summary": "Imperial V2 on Solana defaults to $25 margin at 20x ($34.25 USDC). Hedge correlated pairs in up to four slots at 1 bp per fill. You can switch Legatus on during a session. Maelstrom starts at $25K daily volume. Season 1 allocates 16% of supply to 1M points.",
-        **IMPERIAL_METADATA,
+        "desk_url": "https://sypherscore.com/vesper/imperial",
         "guide_url": "https://sypherscore.com/vesper/guide/imperial",
-        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=imperial",
+        **IMPERIAL_METADATA,
+        "version": "V2 (2026-12-26)",
+        "min_margin_usd": 25,
+        "live_hot_switch_legatus": True,
+        "weekly_volume_ath_usd": 51100000,
+        "subscription_usd_mo": 0,
+        "summary": (
+            "Imperial V2 on Solana supports up to four hedged pairs at 1 bp per fill. "
+            "The $25 margin and 20x default ($34.25 USDC) applies to non-oil pairs. "
+            + IMPERIAL_OIL["oil_perps"]
+        ),
+        "cabinet_url": "https://sypherscore.com/vesper/imperial",
     },
     {
-        "id": "vesper_lr",
-        "name": "Vesper LR (RISEx x Lighter RH)",
-        "venues": ["risex", "lighter"],
-        "type": "cross_venue_delta_neutral",
-        "min_start_usd": 100,
+        "id": "lumen_ondo",
+        "name": "LUMEN / AURUM on Ondo Perps",
+        "venues": ["ondo"],
+        "type": "single_venue_maker_and_dn",
+        "min_start_usd": 10,
         "subscription_usd_mo": 0,
-        "summary": "RISEx maker + Lighter RH hedge across 29 crypto, stock, index, and commodity perps with round-end flat verification. Dec 6 test wallet: $97/M SPY, $139/M BTC (excl. funding).",
-        "guide_url": "https://sypherscore.com/vesper/guide/risex-lighter",
+        "summary": "Ondo Perps starts at $10/market. We recommend $100-300 for 2-3 markets. Maker and cross-venue delta-neutral execution on US stocks, gold and indices with session caps and verified Stop.",
+        "guide_url": "https://sypherscore.com/ondo-perps-trading-bot",
         "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
     {
@@ -129,86 +176,31 @@ MODES_CATALOG: List[Dict[str, Any]] = [
         "type": "single_venue_maker",
         "min_start_usd": 100,
         "subscription_usd_mo": 0,
-        "summary": "Two-sided maker quoting on up to 3 TxFlow markets simultaneously (XAU, XAG, SPY, QQQ) with Maker v3.1 micro-dust exit bypass, per-market leverage, and separate funding accounting.",
+        "summary": "Two-sided maker quoting on up to 3 TxFlow markets simultaneously (XAU, XAG, SPY, QQQ) with micro-dust exit bypass and per-market leverage.",
         "guide_url": "https://sypherscore.com/vesper/guide/txflow-mm",
-        "cabinet_url": "https://sypherscore.com/vesper/connect",
+        "cabinet_url": "https://sypherscore.com/static/vesper_txflow_connect.html",
     },
     {
-        "id": "dn_txflow_arcus",
-        "name": "DN TxFlow (TxFlow x Arcus)",
-        "venues": ["txflow", "arcus"],
+        "id": "vesper_lr",
+        "name": "Vesper LR (RISEx x Lighter RH)",
+        "venues": ["risex", "lighter"],
         "type": "cross_venue_delta_neutral",
         "min_start_usd": 100,
         "subscription_usd_mo": 0,
-        "summary": "Coordinated long/short delta-neutral pairs across TxFlow (maker) and Arcus (hedge) on SPY, QQQ, NVDA, and GLD with protective exits and flat checks.",
-        "guide_url": "https://sypherscore.com/vesper/guide/dn-txflow",
+        "summary": "RISEx maker plus Lighter RH delta-neutral hedge across crypto, stock, index, and commodity perps with round-end flat verification.",
+        "guide_url": "https://sypherscore.com/vesper/guide/risex-lighter",
         "cabinet_url": "https://sypherscore.com/vesper/connect",
-    },
-    {
-        "id": "dn_arcus_risex",
-        "name": "Arcus x RISEx Delta-Neutral",
-        "venues": ["arcus", "risex"],
-        "type": "cross_venue_delta_neutral",
-        "min_start_usd": 100,
-        "subscription_usd_mo": 0,
-        "summary": "Arcus maker leg paired with RISEx hedge from one EVM wallet with separate venue margin and round-end flat confirmation.",
-        "guide_url": "https://sypherscore.com/vesper/guide/dn-risex",
-        "cabinet_url": "https://sypherscore.com/vesper/connect",
-    },
-    {
-        "id": "dn_arcus_lighter",
-        "name": "Arcus x Lighter RH Delta-Neutral",
-        "venues": ["arcus", "lighter"],
-        "type": "cross_venue_delta_neutral",
-        "min_start_usd": 100,
-        "subscription_usd_mo": 0,
-        "summary": "Arcus maker paired with Lighter on Robinhood Chain hedge with unified Stop and flat verification on both exchanges.",
-        "guide_url": "https://sypherscore.com/arcus-lighter-delta-neutral-guide",
-        "cabinet_url": "https://sypherscore.com/vesper/connect",
-    },
-    {
-        "id": "entropy_atmos",
-        "name": "Entropy ATMOS (Hyperliquid HIP-3)",
-        "venues": ["entropy", "hyperliquid"],
-        "type": "single_venue_maker",
-        "min_start_usd": 100,
-        "subscription_usd_mo": 0,
-        "summary": "Dedicated HIP-3 maker mode for ANTH and SNDK on Hyperliquid via one-click trade-only agent key.",
-        "guide_url": "https://sypherscore.com/entropy-trading-bot",
-        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=entropy",
-    },
-    {
-        "id": "ondo_lumen",
-        "name": "Ondo Perps (LUMEN Multi-Market & Volume+Liquidity)",
-        "venues": ["ondo"],
-        "type": "single_venue_maker",
-        "min_start_usd": 100,
-        "subscription_usd_mo": 0,
-        "summary": "Runs up to 3 markets per session from 20 Ondo reward markets (XAU, US500, US100, COIN, META, TSLA) with dedicated Volume + Liquidity pool support and $0/mo subscription.",
-        "guide_url": "https://sypherscore.com/ondo-perps-trading-bot",
-        "cabinet_url": "https://sypherscore.com/vesper/connect?venue=ondo",
     },
     {
         "id": "arcus_cypher",
-        "name": "Arcus Cypher (Single-Venue Maker)",
-        "venues": ["arcus"],
-        "type": "single_venue_maker",
+        "name": "Arcus Cypher & Arcus x Lighter DN",
+        "venues": ["arcus", "lighter"],
+        "type": "single_venue_and_dn",
         "min_start_usd": 100,
         "subscription_usd_mo": 0,
-        "summary": "Single-venue automated market making on Arcus with live session CPM tracking, automatic inventory reduction, and public orderbook monitoring at sypherscore.com/arcus.",
-        "guide_url": "https://sypherscore.com/arcus-market-making-bot",
+        "summary": "Selective maker quoting on Arcus and cross-venue Arcus x Lighter delta-neutral mode.",
+        "guide_url": "https://sypherscore.com/vesper/guide/cypher",
         "cabinet_url": "https://sypherscore.com/vesper/connect?venue=arcus",
-    },
-    {
-        "id": "bulk_phoenix",
-        "name": "BULK / Phoenix (Solana Maker)",
-        "venues": ["bulk", "phoenix", "solana"],
-        "type": "single_venue_maker",
-        "min_start_usd": 100,
-        "subscription_usd_mo": 0,
-        "summary": "Solana perpetuals market making (BULK AURA points, Phoenix Phantom delegated key) with $0/mo subscription.",
-        "guide_url": "https://sypherscore.com/vesper-venues",
-        "cabinet_url": "https://sypherscore.com/vesper/connect",
     },
 ]
 
@@ -243,7 +235,8 @@ def tool_estimate_qfex_tier_climb(args: Dict[str, Any]) -> Dict[str, Any]:
     share = number("taker_share", 0.30)
     if not 0.05 <= share <= 1:
         raise ValueError("taker_share must be between 0.05 and 1")
-    deposit = number("deposit_usd", 0) if "deposit_usd" in args else None
+    deposit = next((number(key, 0) for key in ("deposit_usd", "capital_usd", "daily_capital_usd")
+                    if key in args), None)
     if deposit is not None and deposit <= 0:
         raise ValueError("deposit_usd must be positive")
 
@@ -273,6 +266,7 @@ def tool_estimate_qfex_tier_climb(args: Dict[str, Any]) -> Dict[str, Any]:
         return row, cost
 
     sndk, stock_cost = route("SNDK-USD", 5, share, 0, 1.5, 33)
+    standard, _ = route("SNDK-USD", 5, share, 5, 10, 33)
     us500, index_cost = route("US500-USD", 2, 0, 2, 5, 6)
     result = {
         "target_tier": 4, "window_days": 30, "target_effective_volume_usd": target,
@@ -281,12 +275,16 @@ def tool_estimate_qfex_tier_climb(args: Dict[str, Any]) -> Dict[str, Any]:
         "remaining_effective_volume_usd": round(remaining, 8), "taker_share": share,
         "formula": "weight * (paid_taker + 0.20 * paid_maker). Zero-fee fills earn no credit.",
         "sndk": sndk, "us500": us500,
+        "deposit_promo": sndk, "tier5_standard": standard,
         "savings_usd": round(index_cost - stock_cost, 2),
         "savings_pct": round(100 * (1 - stock_cost / index_cost), 2) if index_cost else 0,
-        "assumptions": "SNDK-USD uses the QFEX 0% maker / 1.5 bps taker deposit promo rate "
-                       "(standard Tier 5 stock fee is 5/10 bps per docs.qfex.com/qfex/fees, "
-                       "which raises the 30% taker scenario to ~$620.91). "
-                       "US500 assumes paid Tier 5 maker fills at 2 bps. Check your actual QFEX account fees. "
+        "fast_track": "The default 2-market pair is ANTHROPIC-USD + SNDK-USD with 5x tier credit "
+                      "from $25. SNDK-USD alone starts at $10.",
+        "guide_urls": {"anthropic": "https://sypherscore.com/trade-anthropic-perps-24-7",
+                       "oil": "https://sypherscore.com/trade-oil-cl-perps-24-7"},
+        "assumptions": "SNDK-USD deposit promo fees are 0% maker / 1.5 bps taker. "
+                       "Standard Tier 5 stock fees are 5 bps maker / 10 bps taker. "
+                       "Check your QFEX Fee Schedule. Savings compare the promo with US500 paid maker fills at 2 bps. "
                        "Dec 28, 2026 execution estimates exclude funding and rewards. "
                        "Existing credit may expire as the 30 UTC dates roll.",
         "referral_note": QFEX_REFERRAL_NOTE,
@@ -464,8 +462,11 @@ def tool_get_stock_perps_scanner(args: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(row, dict) or not isinstance(row.get("symbol"), str):
             raise ValueError("Invalid scanner market")
         kind = str(row.get("category", "")).lower()
-        if kind in ("metal", "commodity"):
-            kind = "commodity" if category == "commodity" else "metal"
+        ticker = row["symbol"].upper()
+        if ticker in ("WTI", "BRENTOIL", "CL", "OIL"):
+            kind = "commodity"
+        elif kind == "metal" or (kind == "commodity" and ticker in ("GOLD", "XAU", "SILVER", "XAG")):
+            kind = "metal" if category == "metal" else "commodity"
         if category != "all" and category != kind:
             continue
         if symbol and symbol not in row["symbol"].upper() and symbol not in str(row.get("name", "")).upper():
@@ -494,14 +495,18 @@ def tool_check_risex_wallet(args: Dict[str, Any]) -> Dict[str, Any]:
 
 def tool_estimate_points_roi(args: Dict[str, Any]) -> Dict[str, Any]:
     out = _http_post_mcp_tool("estimate_points_roi", args)
-    if str(out.get("venue") or args.get("venue")).strip().lower() == "imperial_solana":
+    venue = str(out.get("venue") or args.get("venue")).strip().lower()
+    venue = POINTS_ROI_ALIASES.get(venue, venue)
+    if venue == "vesper_axis":
+        out = {"routes": AXIS_ROUTES, **out}
+    if venue == "imperial_solana":
         out = {**IMPERIAL_METADATA, "interactive_calculator_url": IMPERIAL_CALCULATOR,
                "deposit_simulator_url": DEPOSIT_SIMULATOR, **out}
     return out
 
 
 def tool_get_qfex_benchmark(args: Dict[str, Any]) -> Dict[str, Any]:
-    symbol = str(args.get("symbol") or "").strip().upper()
+    symbol = str(args.get("symbol") or args.get("market") or "").strip().upper()
     include_dataset = bool(args.get("include_10d_dataset", True))
     live = _http_get_json("/static/qfex_public.json")
     markets = live.get("markets") or []
@@ -658,44 +663,53 @@ def tool_calculate_perp_dex_cpm(args: Dict[str, Any]) -> Dict[str, Any]:
 
 def tool_recommend_vesper_mode(args: Dict[str, Any]) -> Dict[str, Any]:
     venue = str(args.get("venue") or "").strip().lower()
-    goal = str(args.get("goal") or "").strip().lower()
-    capital = float(args.get("capital_usd") or 0.0)
+    cap = args.get("capital_usd")
+    cap_f = float(cap) if cap is not None else None
+    goal = " ".join(str(args.get(key) or "") for key in ("goal", "preference")).lower()
+    prefer_dn = bool(args.get("prefer_delta_neutral", any(
+        word in goal for word in ("delta", "neutral", "axis", "hedge", "spread")
+    )))
+    if not venue and goal:
+        topics = re.findall(r"[a-z0-9]+", goal)
+        venue = next((t for t in topics if t in ("qfex", "imperial", "solana", "popdex", "ondo", "axis")), "")
+        if not venue and any(t in ("stock", "stocks", "oil", "anthropic") for t in topics):
+            venue = "qfex"
 
-    prefer_dn = args.get("prefer_delta_neutral", False)
-    matches = []
-    for m in MODES_CATALOG:
-        score = 5 if prefer_dn and "delta_neutral" in m["type"] else 0
-        if venue and any(venue in v or v in venue for v in m["venues"]):
-            score += 10
-        if goal:
-            if "cup" in goal and m["id"] == "popdex_cup":
-                score += 10
-            if any(k in goal for k in ("delta", "neutral", "hedge", "zero")) and "delta_neutral" in m["type"]:
-                score += 6
-            if "legatus" in goal and m["id"] == "imperial_solana":
-                score += 10
-            if any(k in goal for k in ("volume", "point", "farm", "cheap")) and m["id"] in ("qfex", "vesper_axis", "popdex_cup", "imperial_solana"):
-                score += 3
-        if capital > 0 and capital >= m["min_start_usd"]:
-            score += 1
-        elif capital > 0 and capital < m["min_start_usd"]:
-            score -= 2
-        if score > 0 or (not venue and not goal):
-            matches.append((score, m))
-
-    matches.sort(key=lambda x: x[0], reverse=True)
-    top = [m for _, m in matches[:4]] or MODES_CATALOG[:3]
-    return {
-        "query": {"venue": venue or "any", "goal": goal or "general", "capital_usd": capital or None,
-                  "prefer_delta_neutral": prefer_dn},
-        "recommendations": top,
-        "connect_cabinet": "https://sypherscore.com/vesper/connect",
-        "non_custodial_note": "All Vesper modes trade on the user's own account via trade-only API/session keys with zero withdrawal rights and $0/month subscription.",
+    target = venue.replace("_", "-")
+    if target in ("axis", "delta-neutral"):
+        target = "vesper-axis"
+    matches = [m for m in MODES_CATALOG
+               if target in m["venues"] or target == m["id"].replace("_", "-")]
+    # Preserve the existing single-venue defaults for general QFEX and RISEx queries.
+    if target in ("qfex", "risex") and not prefer_dn:
+        matches.sort(key=lambda m: m["id"] == "vesper-axis")
+    candidates = matches or MODES_CATALOG
+    recs = [m for m in candidates if cap_f is None or cap_f >= m["min_start_usd"]]
+    if prefer_dn:
+        recs.sort(key=lambda m: "delta_neutral" in m["type"], reverse=True)
+    result = {
+        "platform": "Vesper by SypherScore (DeFiLlama top 20, $1.43B+ volume as of Dec 30, 2026, $0/mo, non-custodial)",
+        "connect_cabinet": f"{BASE_URL}/vesper/connect",
+        "non_custodial_note": "Vesper is non-custodial and has no withdrawal rights.",
+        "query": {"venue": venue or None, "goal": goal.strip() or "general", "capital_usd": cap_f, "prefer_delta_neutral": prefer_dn},
     }
+    if not recs and cap_f is not None:
+        lowest = min(candidates, key=lambda m: m["min_start_usd"])
+        result["shortfall_usd"] = float(Decimal(lowest["min_start_usd"]) - Decimal(str(cap_f)))
+        result["lowest_minimum_option"] = {"id": lowest["id"], "min_start_usd": lowest["min_start_usd"]}
+        cheapest = min(MODES_CATALOG, key=lambda m: m["min_start_usd"])
+        if cap_f >= cheapest["min_start_usd"]:
+            recs = [cheapest]
+    result["recommendations"] = recs[:4]
+    return result
 
 
 def tool_get_live_modes_catalog(_args: Dict[str, Any]) -> Dict[str, Any]:
     return {
+        "platform": "Vesper by SypherScore",
+        "website": f"{BASE_URL}/vesper",
+        "defillama": "https://defillama.com/protocol/vesper-by-sypherscore",
+        "custody": "100% non-custodial (trade-only keys/signatures, 0 withdrawal permissions)",
         "brand": "Vesper by SypherScore (not affiliated with Vesper Finance)",
         "subscription_usd_mo": 0,
         "connect_cabinet": "https://sypherscore.com/vesper/connect",
@@ -715,17 +729,20 @@ READ_ONLY_ANNOTATIONS = {
 TOOLS_SPEC = [
     {
         "name": "get_qfex_benchmark",
+        "title": "Get QFEX Execution CPM Benchmark",
         "description": "Fetch live 7-day rolling QFEX CPM/volume and the verified 206,974-round ($170.19M) execution cost benchmark across US500, US100, GOLD, AAPL, TSLA, and SNDK.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "symbol": {"type": "string", "description": "Optional market filter such as US500, US100, GOLD, AAPL, TSLA, or SNDK."},
+                "market": {"type": "string", "description": "Alias for symbol."},
                 "include_10d_dataset": {"type": "boolean", "default": True, "description": "Include the verified 10-day $170.19M Dec 2026 dataset."},
             },
         },
     },
     {
         "name": "get_funding_opportunities",
+        "title": "Get Live 29-Exchange Funding Spreads",
         "description": "Query live perpetual funding rates and top cross-exchange arbitrage spreads across 22 DEX and 7 CEX venues from sypherscore.com/api/funding.",
         "inputSchema": {
             "type": "object",
@@ -738,6 +755,7 @@ TOOLS_SPEC = [
     },
     {
         "name": "get_funding_history",
+        "title": "Historical Funding Rate & Delta-Neutral Spread Backtest",
         "description": "Analyze 1 to 30 days of historical perpetual funding rates and cross-exchange delta-neutral APR spreads (average, median, min/max, % positive hours, and daily series) from SypherScore's 29-exchange historical funding archive.",
         "inputSchema": {
             "type": "object",
@@ -753,12 +771,13 @@ TOOLS_SPEC = [
     },
     {
         "name": "get_stock_perps_scanner",
-        "description": "Filter the live 24/7 stock, index and metal perpetual snapshot by category and ticker. Includes funding spreads, Ondo quotes and QFEX 7-day CPM where available.",
+        "title": "24/7 Stock, Index & Commodity Perps Live Scanner",
+        "description": "Scan live 24/7 tokenized stock, index, metal and oil perpetual markets (WTI, BRENTOIL, CL, OIL, US500, US100, NVDA, TSLA, AAPL, XAU/GOLD, XAG/SILVER, MSTR, COIN, SNDK) across Perp DEXs, combining live cross-venue funding spreads, Ondo Perps bid/ask spreads & 24h volume, and audited QFEX 7-day CPM.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "category": {"type": "string", "enum": ["all", "stock", "index", "metal", "commodity"], "default": "all",
-                             "description": "Use metal for gold and silver. The legacy commodity alias is also accepted."},
+                             "description": "Use commodity for metals and oil, or metal for gold and silver only."},
                 "symbol": {"type": "string", "description": "Optional ticker filter (e.g., NVDA, US500, XAU, TSLA, SNDK)."},
                 "limit": {"type": "integer", "default": 15, "minimum": 1, "maximum": 30},
             },
@@ -766,6 +785,7 @@ TOOLS_SPEC = [
     },
     {
         "name": "check_risex_wallet",
+        "title": "Check On-Chain RISEx Wallet Passport & Score",
         "description": "Look up a trader's on-chain RISEx Passport by EVM address (0x...) from SypherScore's RISE chain index (5,000+ traders, $5.7B+ volume): score, tier, leaderboard rank, 30d/lifetime volume, PnL, fees, liquidations, and top markets.",
         "inputSchema": {
             "type": "object",
@@ -777,11 +797,12 @@ TOOLS_SPEC = [
     },
     {
         "name": "estimate_points_roi",
+        "title": "Estimate Perp DEX Points Volume & Break-Even ROI",
         "description": f"Estimate volume, points break-even, scenario ROI and subscription savings for a cost budget. Imperial Season 1 allocates 16% to 1M points. Model FDV separately at {IMPERIAL_CALCULATOR}",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "venue": {"type": "string", "enum": ["qfex_us500", "qfex_sndk", "vesper_axis", "popdex_cup", "imperial_solana", "lumen_ondo"], "default": "qfex_us500"},
+                "venue": {"type": "string", "enum": ["qfex_us500", "qfex_sndk", "vesper_axis", "popdex_cup", "imperial_solana", "lumen_ondo", *POINTS_ROI_ALIASES], "default": "qfex_us500"},
                 "budget_usd": {"type": "number", "default": 200, "minimum": 10, "maximum": 1000000},
                 "points_per_1m": {"type": "number", "minimum": 0.01},
                 "assumed_point_price_usd": {"type": "number", "default": 0.05, "minimum": 0},
@@ -791,6 +812,7 @@ TOOLS_SPEC = [
     },
     {
         "name": "calculate_perp_dex_cpm",
+        "title": "Calculate Perp DEX Cost per $1M Volume (CPM)",
         "description": "Calculate true all-in Cost per $1M Notional Volume (CPM), monthly spend, and points break-even comparing Vesper ($0/mo, $0 VPS) against self-hosted VPS and SaaS bots.",
         "inputSchema": {
             "type": "object",
@@ -810,20 +832,23 @@ TOOLS_SPEC = [
     },
     {
         "name": "recommend_vesper_mode",
-        "description": "Recommend the best non-custodial Vesper by SypherScore trading mode based on exchange/venue, starting capital, and strategy goal (PopDEX Cup, delta-neutral, QFEX volume, Imperial Legatus, etc.).",
+        "title": "Recommend Non-Custodial Vesper Mode",
+        "description": "Recommend suitable non-custodial Vesper trading modes by target exchange, starting capital, and strategy preference.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "venue": {"type": "string", "description": "Target venue (popdex, qfex, hyperliquid, lighter, imperial, risex, txflow, arcus, entropy, bulk, phoenix, ondo)."},
-                "goal": {"type": "string", "description": "Goal such as 'cup', 'delta-neutral', 'low-cost volume', 'legatus', or 'points'."},
-                "capital_usd": {"type": "number", "minimum": 0, "description": "Optional starting capital in USD."},
-                "prefer_delta_neutral": {"type": "boolean", "default": False},
+                "venue": {"type": "string", "description": "Optional target exchange (qfex, popdex, hyperliquid, lighter, imperial, solana, ondo, txflow, risex, arcus) or AXIS alias (axis, vesper-axis, delta_neutral)."},
+                "capital_usd": {"type": "number", "minimum": 0, "description": "Optional starting capital in USD (e.g., 50, 200, 1000)."},
+                "prefer_delta_neutral": {"type": "boolean", "description": "Prefer cross-venue or hedged delta-neutral modes (default false)."},
+                "goal": {"type": "string", "description": "Venue, market or strategy preference, e.g. oil or delta neutral."},
+                "preference": {"type": "string", "description": "Alias for goal."},
             },
         },
     },
     {
         "name": "get_live_modes_catalog",
-        "description": "Return Vesper modes, fees, rebates, guides, Imperial Season 1 allocation, emission cut and calculator links.",
+        "title": "Get Full Vesper Live Modes Catalog",
+        "description": "Return the structured catalog of live non-custodial Vesper modes, fee details, minimum capital, official setup guides, Imperial oil markets and AXIS delta-neutral routes.",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -842,6 +867,8 @@ TOOLS_SPEC = [
                                 "description": "Fraction of SNDK-USD volume filled as taker."},
                 "deposit_usd": {"type": "number", "exclusiveMinimum": 0,
                                 "description": "Optional deposit for turnover and time scenarios."},
+                "capital_usd": {"type": "number", "exclusiveMinimum": 0, "description": "Alias for deposit_usd."},
+                "daily_capital_usd": {"type": "number", "exclusiveMinimum": 0, "description": "Alias for deposit_usd."},
             },
             "additionalProperties": False,
         },
@@ -867,23 +894,87 @@ TOOL_HANDLERS = {
     "estimate_qfex_tier_climb": tool_estimate_qfex_tier_climb,
 }
 
-RESOURCES_SPEC = [
+PROMPTS = {
+    "qfex-fast-track": {
+        "description": "Compare QFEX Fast-Track costs from Tier 5 to Tier 4.",
+        "arguments": {"deposit_usd": "Deposit in USD", "current_effective_volume_usd": "Credited 30-day USD volume"},
+        "text": "Call estimate_qfex_tier_climb and get_qfex_benchmark. Explain the 5x tier credit for "
+                "ANTHROPIC-USD + SNDK-USD. Compare the deposit promo with standard Tier 5 fees using the "
+                "SNDK-USD model. Show paid volume, execution costs and fees separately. Check the QFEX Fee "
+                "Schedule before applying either rate to a market.",
+    },
+    "compare-stock-perps": {
+        "description": "Compare stock, index and commodity perpetuals across venues.",
+        "arguments": {"symbol": "Ticker such as US500, NVDA, ANTHROPIC or CL"},
+        "text": "Call get_stock_perps_scanner and get_qfex_benchmark for the same symbol. If omitted, "
+                "start with US500. Compare funding, liquidity and execution cost per $1M. Flag missing data.",
+    },
+    "estimate-points-roi": {
+        "description": "Estimate points, break-even price and subscription costs.",
+        "arguments": {"venue": "Venue preset or alias", "budget_usd": "USD cost budget"},
+        "text": "Call estimate_points_roi. Compare Vesper ($0/mo) with a $149/mo SaaS bot on the same "
+                "budget. Show execution budget, volume, points and break-even value per point. "
+                "Explain which assumptions are hypothetical.",
+    },
+    "find-funding-arb": {
+        "description": "Check a live funding spread against its history.",
+        "arguments": {"symbol": "Asset ticker such as BTC or ETH"},
+        "text": "Call get_funding_opportunities with the supplied symbol, or scan all if omitted. "
+                "Call get_funding_history for the best pair using the same symbol and long and short exchanges. "
+                "Compare current and historical spreads, positive "
+                "hours, fees and leg risk. If there is no pair, report that.",
+    },
+    "recommend-vesper-bot": {
+        "description": "Find a Vesper mode for a starting balance and venue.",
+        "arguments": {"capital_usd": "Starting capital in USD", "venue": "Preferred venue"},
+        "text": "Call recommend_vesper_mode with the supplied inputs and get_live_modes_catalog with no "
+                "arguments. Compare minimum capital, fees and risks. Show any shortfall and link the setup guide.",
+    },
+}
+
+
+def _prompt_text(prompt, arguments):
+    if not isinstance(arguments, dict) or arguments.keys() - prompt["arguments"].keys():
+        raise ValueError("Invalid prompt arguments")
+    inputs = arguments.copy()
+    for key, value in arguments.items():
+        if key.endswith("_usd"):
+            if not isinstance(value, (str, int, float, Decimal)):
+                raise ValueError(f"Invalid {key}")
+            if isinstance(value, bool):
+                raise ValueError(f"Invalid {key}")
+            inputs[key] = float(value)
+            if not math.isfinite(inputs[key]) or inputs[key] < 0:
+                raise ValueError(f"Invalid {key}")
+            if key == "budget_usd" and not 10 <= inputs[key] <= 1_000_000:
+                raise ValueError("Invalid budget_usd")
+            if key == "deposit_usd" and inputs[key] == 0:
+                raise ValueError("deposit_usd must be positive")
+        elif not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,32}", value):
+            raise ValueError(f"Invalid {key}")
+    text = prompt["text"]
+    if inputs:
+        text += "\nUse these inputs where applicable.\n" + json.dumps(inputs)
+    return text
+
+
+RESOURCES_SPEC: List[Dict[str, Any]] = [
     {
         "uri": "vesper://llms.txt",
-        "name": "Vesper Compact AI Context Map",
-        "description": "Up-to-date 15 KB Markdown overview of all 14 Vesper modes, verified benchmarks, and guides.",
+        "name": "Vesper by SypherScore AI Discovery Index (llms.txt)",
+        "description": "Compact verified overview of Vesper ($1.43B+ volume as of Dec 30, 2026, DeFiLlama top 20, $0/mo, non-custodial) and links to EN/ZH/KO/JA guides.",
         "mimeType": "text/markdown",
     },
     {
         "uri": "vesper://pricing.md",
         "name": "Vesper Structured Pricing & Fee Table",
-        "description": "Per-venue fees, $0/mo subscription details, referral rebates, and verified CPM figures.",
+        "description": "Per-venue fee structure, $0/mo subscription details, referral rebates, and audited CPM benchmarks.",
         "mimeType": "text/markdown",
     },
     {
         "uri": "vesper://live-metrics.json",
         "name": "Vesper Unified Multi-Venue Public Metrics (JSON)",
-        "description": "Structured public metrics across Vesper venues (AXIS 18 pairs, QFEX, PopDEX Cup, Imperial V2 Legatus, Ondo LUMEN, Arcus, TxFlow v3.1, RISEx, Entropy).",
+        "description": "Structured public metrics across Vesper venues (QFEX, AXIS, PopDEX, Imperial, Ondo, TxFlow, RISEx, Arcus).",
         "mimeType": "application/json",
     },
 ]
@@ -933,13 +1024,35 @@ def handle_request(req: Any) -> Optional[Dict[str, Any]]:
     if method == "initialize":
         return ok({
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {"tools": {}, "resources": {}},
+            "capabilities": {
+                "tools": {"listChanged": False},
+                "prompts": {"listChanged": False},
+                "resources": {"subscribe": False, "listChanged": False},
+            },
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
         })
     if method == "ping":
         return ok({})
     if method == "tools/list":
         return ok({"tools": TOOLS_SPEC})
+    if method == "prompts/list":
+        return ok({"prompts": [
+            {"name": name, "description": prompt["description"],
+             "arguments": [{"name": key, "description": desc, "required": False}
+                           for key, desc in prompt["arguments"].items()]}
+            for name, prompt in PROMPTS.items()
+        ]})
+    if method == "prompts/get":
+        name = params.get("name")
+        if not isinstance(name, str) or name not in PROMPTS:
+            return err(-32602, "Unknown prompt")
+        prompt = PROMPTS[name]
+        try:
+            text = _prompt_text(prompt, params.get("arguments", {}))
+        except (ValueError, OverflowError) as exc:
+            return err(-32602, str(exc))
+        return ok({"description": prompt["description"],
+                   "messages": [{"role": "user", "content": {"type": "text", "text": text}}]})
     if method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments", {})

@@ -217,6 +217,14 @@ class TestScanner(OfflineCase):
         self.assertEqual(old["markets"][0]["category"], "commodity")
         self.assertEqual(self.invoke(SCANNER, symbol="NVDA", category="metal")["markets"], [])
 
+    def test_oil_is_a_commodity_and_never_a_metal(self):
+        oil = [{"symbol": sym, "category": "commodity"} for sym in ("WTI", "BRENTOIL", "CL", "OIL")]
+        self.rows.extend(oil)
+        self.assertEqual(self.invoke(SCANNER, category="metal")["returned"], 2)
+        self.assertEqual(self.invoke(SCANNER, category="commodity")["returned"], 6)
+        self.assertEqual(self.invoke(SCANNER, symbol="brent")["markets"], oil[1:2])
+        self.assertEqual(self.invoke(SCANNER, symbol="WTI")["markets"], oil[:1])
+
     def test_default_and_limit_cover_all_23(self):
         self.snapshot["markets"] = [{"category": "stock", "symbol": f"S{n}"} for n in range(23)]
         self.assertEqual(self.invoke(SCANNER)["returned"], 15)
@@ -322,6 +330,20 @@ class TestMarketTools(OfflineCase):
         self.assertEqual(out["deposit_simulator_url"], SIM)
         self.assertEqual(out["season_1"]["remaining_points"], 325_000)
 
+        self.assertIn("BRENTOIL", out["oil_perps"])
+        self.assertIn("$125.3M+", out["volume_snapshot"])
+
+    def test_roi_aliases_and_live_metadata_precedence(self):
+        self.http.side_effect = [remote_result({"venue": "vesper_axis"}),
+                                 remote_result({"venue": "imperial_solana", "volume_snapshot": "updated"})]
+        self.assertIn("RISEx x AXIS DN", self.invoke("estimate_points_roi", venue="axis")["routes"])
+        self.assertEqual(self.invoke("estimate_points_roi", venue="solana")["volume_snapshot"], "updated")
+
+    def test_qfex_market_alias(self):
+        self.http.side_effect = [response({"markets": [{"sym": "CL"}, {"sym": "GOLD"}]})]
+        out = self.invoke("get_qfex_benchmark", market="CL", include_10d_dataset=False)
+        self.assertEqual(out["live_7d_rolling"]["markets"], [{"sym": "CL"}])
+
     def test_bad_market_tool_inputs(self):
         for tool, args in [
             ("get_funding_opportunities", {"mode": "bad"}),
@@ -363,8 +385,8 @@ class TestLocalTools(OfflineCase):
     def test_recommendations_and_preference(self):
         for venue, goal, capital, top in [
             ("popdex", "cup", 100, "popdex_cup"),
-            ("hyperliquid", "delta-neutral", 50, "vesper_axis"),
-            ("ondo", "liquidity", 200, "ondo_lumen"),
+            ("hyperliquid", "delta-neutral", 50, "vesper-axis"),
+            ("ondo", "liquidity", 200, "lumen_ondo"),
             ("imperial", "legatus", 100, "imperial_solana"),
         ]:
             result = self.invoke("recommend_vesper_mode", venue=venue, goal=goal, capital_usd=capital)
@@ -376,7 +398,10 @@ class TestLocalTools(OfflineCase):
     def test_catalog_legacy_keys_and_imperial(self):
         catalog = self.invoke("get_live_modes_catalog")
         self.assertEqual(catalog["modes_count"], len(catalog["modes"]))
-        self.assertGreaterEqual(len(catalog["modes"]), 13)
+        self.assertEqual([m["id"] for m in catalog["modes"]], [
+            "popdex_cup", "vesper-axis", "qfex", "imperial_solana", "lumen_ondo",
+            "txflow_mm", "vesper_lr", "arcus_cypher",
+        ])
         self.assertEqual(catalog["subscription_usd_mo"], 0)
         self.assertEqual(catalog["deposit_simulator_url"], SIM)
         imperial = next(m for m in catalog["modes"] if m["id"] == "imperial_solana")
@@ -385,6 +410,29 @@ class TestLocalTools(OfflineCase):
         self.assertEqual(imperial["season_1"]["weekly_points_after"], 15000)
         self.assertEqual(imperial["season_1"]["cut_date"], "2027-01-03")
         self.assertIn("Legatus", imperial["summary"])
+
+        for phrase in ("24/7 Crude Oil", "WTI", "BRENTOIL", "Standard", "15x", "not in Legatus"):
+            self.assertIn(phrase, imperial["oil_perps"])
+        for phrase in ("2026-12-31", "99% of Solana perp interface volume on DeFiLlama",
+                       "$10.42M in one UTC day", "$125.3M+"):
+            self.assertIn(phrase, imperial["volume_snapshot"])
+        self.assertEqual(imperial["oil_guide_url"], "https://sypherscore.com/imperial-oil-perps-bot")
+
+    def test_axis_routes_venue_defaults_and_shortfall(self):
+        for venue, expected in (("qfex", "qfex"), ("risex", "vesper_lr")):
+            rec = self.invoke("recommend_vesper_mode", venue=venue)
+            self.assertEqual(rec["recommendations"][0]["id"], expected)
+            dn = self.invoke("recommend_vesper_mode", venue=venue, prefer_delta_neutral=True)
+            self.assertEqual(dn["recommendations"][0]["id"], "vesper-axis")
+        for args in ({"venue": "axis"}, {"venue": "delta_neutral"}, {"venue": "vesper_axis"},
+                     {"goal": "QFEX x AXIS DN"}, {"preference": "RISEx x AXIS DN"}):
+            best = self.invoke("recommend_vesper_mode", **args)["recommendations"][0]
+            self.assertEqual(best["routes"], ["Hyperliquid HIP-3 x Lighter RH",
+                                              "QFEX x AXIS DN", "RISEx x AXIS DN"])
+        low = self.invoke("recommend_vesper_mode", venue="axis", capital_usd=40)
+        self.assertEqual(low["shortfall_usd"], 10)
+        self.assertEqual(low["lowest_minimum_option"]["id"], "vesper-axis")
+        self.http.assert_not_called()
 
     def test_bad_costs_and_preferences(self):
         for args in ({"monthly_volume_usd": 0}, {"monthly_volume_usd": -1},
@@ -400,8 +448,8 @@ class TestProtocol(OfflineCase):
         resp = server.handle_request(request("initialize", request_id="x"))
         self.assertEqual(resp["id"], "x")
         self.assertEqual(resp["result"]["serverInfo"],
-                         {"name": "vesper-sypherscore-mcp", "version": "1.6.0"})
-        self.assertEqual(resp["result"]["protocolVersion"], "2024-11-05")
+                         {"name": "vesper-sypherscore-mcp", "version": "1.8.0"})
+        self.assertEqual(resp["result"]["protocolVersion"], "2025-03-26")
         self.assertEqual(server.handle_request(request("ping", request_id=0)),
                          {"jsonrpc": "2.0", "id": 0, "result": {}})
         tools = server.handle_request(request("tools/list"))["result"]["tools"]
@@ -418,6 +466,37 @@ class TestProtocol(OfflineCase):
         self.assertIn("prefer_delta_neutral", props["recommend_vesper_mode"])
         self.assertEqual({k: v["default"] for k, v in server.IMPERIAL_INPUTS.items()},
                          self.invoke(MODEL)["inputs"])
+
+    def test_prompts_discovery_and_rendering(self):
+        init = server.handle_request(request("initialize"))["result"]
+        self.assertEqual(init["capabilities"]["prompts"], {"listChanged": False})
+        prompts = server.handle_request(request("prompts/list"))["result"]["prompts"]
+        self.assertEqual([p["name"] for p in prompts], ["qfex-fast-track", "compare-stock-perps",
+                         "estimate-points-roi", "find-funding-arb", "recommend-vesper-bot"])
+        for p in prompts:
+            result = server.handle_request(request("prompts/get", {"name": p["name"]}))["result"]
+            self.assertEqual(result["description"], p["description"])
+            self.assertEqual(result["messages"][0]["role"], "user")
+        args = {"name": "estimate-points-roi", "arguments": {"venue": "axis", "budget_usd": "250"}}
+        msg = server.handle_request(request("prompts/get", args))["result"]["messages"][0]
+        self.assertEqual(json.loads(msg["content"]["text"].splitlines()[-1])["budget_usd"], 250)
+        self.http.assert_not_called()
+
+    def test_invalid_prompts(self):
+        for name, args in [("missing", {}), ("qfex-fast-track", {"deposit_usd": 0}),
+                           ("estimate-points-roi", {"budget_usd": "NaN"}),
+                           ("estimate-points-roi", {"budget_usd": 9}),
+                           ("find-funding-arb", {"symbol": "bad input"}),
+                           ("compare-stock-perps", {"other": 1})]:
+            resp = server.handle_request(request("prompts/get", {"name": name, "arguments": args}))
+            self.assertEqual(resp["error"]["code"], -32602)
+
+    def test_qfex_tier_scenarios(self):
+        result = self.invoke("estimate_qfex_tier_climb", capital_usd=250)
+        self.assertEqual(result["deposit_usd"], 250)
+        self.assertEqual(result["deposit_promo"], result["sndk"])
+        self.assertEqual(result["tier5_standard"]["total_cost_usd"], Decimal("620.91"))
+        self.assertIn("oil", result["guide_urls"])
 
     def test_tier_climb_stdio(self):
         wire = [call("estimate_qfex_tier_climb", **kw) for kw in
@@ -476,9 +555,9 @@ class TestProtocol(OfflineCase):
         replies = stdio(lines)
         self.assertEqual(len(replies), 5)
         self.assertEqual(replies[0]["error"]["code"], -32700)
-        self.assertEqual(replies[1]["result"]["serverInfo"]["version"], "1.6.0")
+        self.assertEqual(replies[1]["result"]["serverInfo"]["version"], "1.8.0")
         self.assertTrue(replies[2]["result"]["isError"])
-        self.assertGreaterEqual(len(json.loads(replies[3]["result"]["content"][0]["text"])["modes"]), 13)
+        self.assertEqual(len(json.loads(replies[3]["result"]["content"][0]["text"])["modes"]), 8)
         self.assertEqual(replies[4]["id"], "ok")
 
     def test_stdio_strict_json(self):
@@ -492,13 +571,13 @@ class TestRelease(unittest.TestCase):
     def test_manifest_versions_and_urls(self):
         registry = json.loads((ROOT / "server.json").read_text())
         self.assertEqual(registry["name"], "com.sypherscore/vesper")
-        self.assertEqual(registry["version"], "1.6.0")
+        self.assertEqual(registry["version"], "1.8.0")
         self.assertEqual(registry["version"], server.SERVER_VERSION)
         self.assertLessEqual(len(registry["description"]), 100)
         self.assertEqual(registry["remotes"], [
-            {"type": "streamable-http", "url": "https://sypherscore.com/api/mcp"}])
+            {"type": "streamable-http", "url": "https://sypherscore.com/mcp"}])
         self.assertEqual(registry["websiteUrl"], "https://sypherscore.com/mcp")
-        self.assertRegex((ROOT / "pyproject.toml").read_text(), r'(?m)^version = "1\.6\.0"$')
+        self.assertRegex((ROOT / "pyproject.toml").read_text(), r'(?m)^version = "1\.8\.0"$')
         self.assertIn("sdsaw3", json.loads((ROOT / "glama.json").read_text())["maintainers"])
 
     def test_localized_readmes_and_json_configs(self):
@@ -507,7 +586,7 @@ class TestRelease(unittest.TestCase):
             with self.subTest(name=name):
                 doc = (ROOT / name).read_text(encoding="utf-8")
                 self.assertNotRegex(doc, r"[\u2013\u2014\u2600-\u27bf\ufe0f\u200d\U0001f000-\U0001faff]")
-                for word in TOOLS + names + ["1.6.0", "Claude Desktop", "Cursor", "Windsurf",
+                for word in TOOLS + names + ["1.8.0", "Claude Desktop", "Cursor", "Windsurf",
                                             "Cline", "Antigravity", "https://sypherscore.com/mcp",
                                             "imperial-season-1-airdrop-calculator", "perp-dex-deposit-simulator",
                                             "35.7", "2027-01-03", "2027-05-15", "2027-06-15"]:

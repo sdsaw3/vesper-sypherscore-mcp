@@ -1,0 +1,1 @@
+include README*.md server.json glama.json test_server.py
