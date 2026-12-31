@@ -1,4 +1,4 @@
-# Vesper by SypherScore MCP Server v1.6.0
+# Vesper by SypherScore MCP Server v1.7.0
 
 [English](README.md) | [中文](README.zh-CN.md) | [한국어](README.ko.md) | [日本語](README.ja.md)
 
@@ -15,7 +15,7 @@ Call `estimate_qfex_tier_climb` with an empty arguments object to compare the co
 | Route | Raw volume | Cost per $1M | Estimated cost |
 |---|---:|---:|---:|
 | SNDK-USD, 5x weight, 30% taker | $1.33M including $400K paid taker | $33 spread + $45 fees | $104 |
-| US500-USD, 2x weight, paid maker at 2 bps | $5M | $6 execution + $200 fees | $1,030 |
+| US500-USD, 2x weight, paid maker at 2 bps | $5M | $18 7d execution + $200 fees | ~$1,090 |
 
 The difference is about $926 (90%) before funding and rewards. Check your account fees. The US500 comparison requires paid maker fills. The [30% referral discount](https://qfex.com/@Vesper) applies only to manual QFEX web UI trades. Automated API bot trades do not qualify.
 
@@ -25,7 +25,7 @@ All inputs are optional. `current_effective_volume_usd` defaults to 0. No extra 
 
 ## Vesper modes
 
-- Imperial V2 on Solana defaults to $25 margin at 20x. Legatus credits the lesser of traded volume and average open interest times 35.7 per UTC day. Weekly Season 1 issuance drops to 15,000 points on 2027-01-03. Points lock on 2027-05-15. The estimated airdrop date is 2027-06-15. [Season 1 calculator](https://sypherscore.com/imperial-season-1-airdrop-calculator) and [deposit simulator](https://sypherscore.com/perp-dex-deposit-simulator).
+- Imperial V2 on Solana (99% of Solana perp interface volume on DeFiLlama, 5 pairs including Crude Oil WTI/BRENTOIL, 7d fleet CPM $130.0/M) defaults to $25 margin (Standard) or ~$410+ (Legatus). Legatus credits the lesser of traded volume and average open interest times 35.7 per UTC day. Weekly Season 1 issuance drops to 15,000 points on 2027-01-03. Points lock on 2027-05-15. The estimated airdrop date is 2027-06-15. [Season 1 calculator](https://sypherscore.com/imperial-season-1-airdrop-calculator) and [deposit simulator](https://sypherscore.com/perp-dex-deposit-simulator).
 - PopDEX offers up to $124K across six Trading Cup pools plus $300K+ weekly MegaPop. The Cup runs from December 14, 2026 to January 11, 2027.
 - Vesper AXIS covers 18 pairs on Hyperliquid HIP-3 and Lighter RH, starting at $50.
 
@@ -153,7 +153,7 @@ MIT. Historical benchmarks do not guarantee future performance. Perpetual future
 
 - Hosted Remote MCP (no API key, read-only): `https://sypherscore.com/mcp`
 - Comparison Benchmarks: [Vesper vs Atoma](https://sypherscore.com/atoma-alternative), [Vesper vs Tread.fi](https://sypherscore.com/treadfi-alternative), [Vesper vs Hummingbot](https://sypherscore.com/hummingbot-alternative)
-- Multilingual Hubs: [English](https://sypherscore.com/vesper), [中文 (Chinese)](https://sypherscore.com/zh/vesper), [한국어 (Korean)](https://sypherscore.com/ko/vesper)
+- Multilingual Hubs: [English](https://sypherscore.com/vesper), [中文 (Chinese)](https://sypherscore.com/zh/vesper), [한국어 (Korean)](https://sypherscore.com/ko/vesper), [日本語 (Japanese)](https://sypherscore.com/ja/vesper)
 
 ## Video Guides & Multilingual Docs
 

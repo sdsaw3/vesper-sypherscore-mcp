@@ -1,4 +1,4 @@
-# Vesper by SypherScore MCP Server v1.6.0
+# Vesper by SypherScore MCP Server v1.7.0
 
 [English](README.md) | [中文](README.zh-CN.md) | [한국어](README.ko.md) | [日本語](README.ja.md)
 
