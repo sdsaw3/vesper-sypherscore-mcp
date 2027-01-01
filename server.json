@@ -7,8 +7,21 @@
     "url": "https://github.com/sdsaw3/vesper-sypherscore-mcp",
     "source": "github"
   },
-  "version": "1.8.0",
+  "version": "1.8.1",
   "websiteUrl": "https://sypherscore.com/mcp",
+  "icons": [
+    {
+      "src": "https://sypherscore.com/static/vesper-sypherscore-logo.png",
+      "mimeType": "image/png"
+    },
+    {
+      "src": "https://sypherscore.com/static/vesper_favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "remotes": [
     {
       "type": "streamable-http",
