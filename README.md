@@ -1,4 +1,4 @@
-# Vesper by SypherScore MCP Server v1.8.0
+# Vesper by SypherScore MCP Server v1.8.1
 
 [English](README.md) | [中文](README.zh-CN.md) | [한국어](README.ko.md) | [日本語](README.ja.md)
 
@@ -166,3 +166,6 @@ MIT. Historical benchmarks do not guarantee future performance. Perpetual future
 - [Vesper vs Atoma vs Tread.fi vs Hummingbot (2026 Cost & Custody Comparison)](https://youtu.be/MwrpGs6nm70)
 - [PopDEX $124K Trading Cup & TxFlow Maker Bot Walkthrough](https://youtu.be/AI-1tBPo7S0)
 - [QFEX Trading Bot: Real Cost per $1M Volume ($0/Month Hosted)](https://youtu.be/HV-jIxSn_So)
+
+## Open Weekly Execution Cost Index
+- Live benchmark table, CSV and JSON across 8 perpetual DEXs: https://sypherscore.com/perp-dex-cost-index
